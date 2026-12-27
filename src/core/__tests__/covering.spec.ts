@@ -265,6 +265,27 @@ describe('Защита от зацикливания (регрессия: бес
     expect(points).toHaveLength(0); // все точки удалены из списка, даже если круг не добавлен
   });
 
+  it('findAndCover с константным коэффициентом 2 (как в WPF FindAndCover на этапе допокрытия)', () => {
+    const width = 100;
+    const height = 100;
+    const pixels = makeEmptyPixels(width, height);
+    const params = makeParams({ width, height, pixels });
+    const grid = new Grid(params);
+
+    // Вызываем findAndCover с коэффициентом 2 (а не params.intersectsCoef) —
+    // именно так делает оригинальный C# код на этапе финального допокрытия.
+    const points = [
+      { x: 10, y: 10 },
+      { x: 30, y: 30 },
+      { x: 70, y: 70 },
+    ];
+    const added = grid.findAndCover(points, 2);
+
+    expect(added).toBeGreaterThanOrEqual(0);
+    // Все точки из списка удалены, независимо от того, был ли круг добавлен.
+    expect(points).toHaveLength(0);
+  });
+
   it('runCovering завершается на полностью заблокированной маске (все пиксели = 0)', () => {
     const width = 100;
     const height = 100;

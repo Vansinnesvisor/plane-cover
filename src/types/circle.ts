@@ -47,14 +47,31 @@ export class Circle {
 
   // Входит ли центр круга в тёмный пиксель (препятствие)
   // pixels — плоский Uint8Array(width * height), 1 = разрешено, 0 = препятствие
-  public insideObstaclePixels(pixels: Uint8Array, width: number): boolean {
-    const idx = Math.trunc(this.Y) * width + Math.trunc(this.X);
+  // Безопасная проверка границ: при X === width или Y === height (и при любом
+  // выходе за пределы) не читаем за пределы pixels.length, а возвращаем
+  // безопасное граничное значение (не препятствие).
+  public insideObstaclePixels(pixels: Uint8Array, width: number, height: number): boolean {
+    const x = Math.trunc(this.X);
+    const y = Math.trunc(this.Y);
+    if (x < 0 || y < 0 || x >= width || y >= height) {
+      return false;
+    }
+    const idx = y * width + x;
     return pixels[idx] !== 1;
   }
 
   // Входит ли центр круга в белый пиксель (разрешённую зону)
-  public insideWhitePixels(pixels: Uint8Array, width: number): boolean {
-    const idx = Math.trunc(this.Y) * width + Math.trunc(this.X);
+  // pixels — плоский Uint8Array(width * height), 1 = разрешено, 0 = препятствие
+  // Безопасная проверка границ: при X === width или Y === height (и при любом
+  // выходе за пределы) не читаем за пределы pixels.length, а возвращаем
+  // безопасное граничное значение (не белая зона).
+  public insideWhitePixels(pixels: Uint8Array, width: number, height: number): boolean {
+    const x = Math.trunc(this.X);
+    const y = Math.trunc(this.Y);
+    if (x < 0 || y < 0 || x >= width || y >= height) {
+      return false;
+    }
+    const idx = y * width + x;
     return pixels[idx] === 1;
   }
 

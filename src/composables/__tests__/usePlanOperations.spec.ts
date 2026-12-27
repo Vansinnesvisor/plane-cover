@@ -17,6 +17,7 @@ import { usePlanOperations } from '../usePlanOperations';
 import { defaultSimulationConfig } from '../../types/simulation-config';
 import { TableResults } from '../../types/table-settings';
 import type { CompleteMessage } from '../useSolverWorker';
+import type { ExperimentCompleteMessage } from '../useSolverWorker';
 
 // ---------------------------------------------------------------------------
 // Мок модуля useSolverWorker (без vi.mock hoisting-проблем — через vi.hoisted)
@@ -149,6 +150,40 @@ describe('usePlanOperations — валидация перед запуском',
     window.alert = originalAlert;
   });
 
+  it('запуск при experimentsCount = 0 показывает alert и не запускает воркёр', () => {
+    const state = makeState({ experimentsCount: 0 });
+    state.pixels.value = validPixels();
+    const ops = usePlanOperations(state);
+    const originalAlert = window.alert;
+    const alertSpy = vi.fn();
+    window.alert = alertSpy;
+
+    ops.runStdAlgorithm();
+
+    expect(alertSpy).toHaveBeenCalledWith(
+      'Некорректное количество экспериментов: введите значение больше или равное 1',
+    );
+    expect(startSolver).not.toHaveBeenCalled();
+    window.alert = originalAlert;
+  });
+
+  it('запуск при experimentsCount < 1 (отрицательное) показывает alert и не запускает воркёр', () => {
+    const state = makeState({ experimentsCount: -2 });
+    state.pixels.value = validPixels();
+    const ops = usePlanOperations(state);
+    const originalAlert = window.alert;
+    const alertSpy = vi.fn();
+    window.alert = alertSpy;
+
+    ops.runStdAlgorithm();
+
+    expect(alertSpy).toHaveBeenCalledWith(
+      'Некорректное количество экспериментов: введите значение больше или равное 1',
+    );
+    expect(startSolver).not.toHaveBeenCalled();
+    window.alert = originalAlert;
+  });
+
   it('buildGrid проходит ту же валидацию (пустые настройки радиусов)', () => {
     const state = makeState({ settingsList: [] });
     state.pixels.value = validPixels();
@@ -194,6 +229,23 @@ describe('usePlanOperations — успешный запуск и обработ�
     ops.runStdAlgorithm();
     const onComplete = startSolver.mock.calls[0][2];
 
+    // В реальном потоке каждый эксперимент предшествует финальному COMPLETE через EXPERIMENT_COMPLETE.
+    const experimentRow: ExperimentCompleteMessage = {
+      type: 'EXPERIMENT_COMPLETE',
+      method: 'СТД',
+      experiment: 1,
+      totalExperiments: 1,
+      circles: completeRow.circles,
+      square: completeRow.square,
+      cost: completeRow.cost,
+      time: completeRow.time,
+      bestX: completeRow.bestX,
+      bestY: completeRow.bestY,
+      uncovered: completeRow.uncovered,
+      circleCoords: [],
+    };
+    onComplete(experimentRow);
+
     const msg: CompleteMessage = {
       type: 'COMPLETE',
       method: 'СТД',
@@ -211,6 +263,134 @@ describe('usePlanOperations — успешный запуск и обработ�
     expect(row.Time).toBe('00:01');
     expect(state.statusText.value).toBe('Завершён: 00:01');
     expect(state.progress.value).toBe(100);
+  });
+
+  it('регрессия дублей: experimentsCount = 1 — после EXPERIMENT_COMPLETE + COMPLETE ровно 1 запись', () => {
+    const state = makeState({ experimentsCount: 1 });
+    state.pixels.value = validPixels();
+    const ops = usePlanOperations(state);
+
+    ops.runStdAlgorithm();
+    const onComplete = startSolver.mock.calls[0][2];
+
+    const experimentRow: ExperimentCompleteMessage = {
+      type: 'EXPERIMENT_COMPLETE',
+      method: 'СТД',
+      experiment: 1,
+      totalExperiments: 1,
+      circles: 5,
+      square: 100.0,
+      cost: 5.0,
+      time: '00:01',
+      bestX: 10,
+      bestY: 10,
+      uncovered: 50,
+      circleCoords: [{ x: 10, y: 10, rad: 20, cost: 1 }],
+    };
+    onComplete(experimentRow);
+
+    const finalMsg: CompleteMessage = {
+      type: 'COMPLETE',
+      method: 'СТД',
+      timeMs: 500,
+      timeString: '00:01',
+      resultRow: completeRow,
+    };
+    onComplete(finalMsg);
+
+    expect(state.resultsHistory.value).toHaveLength(1);
+    expect(state.statusText.value).toBe('Завершён: 00:01');
+    expect(state.progress.value).toBe(100);
+  });
+
+  it('регрессия дублей: experimentsCount = 3 — после 3×EXPERIMENT_COMPLETE + COMPLETE ровно 3 записи', () => {
+    const state = makeState({ experimentsCount: 3 });
+    state.pixels.value = validPixels();
+    const ops = usePlanOperations(state);
+
+    ops.runStdAlgorithm();
+    const onComplete = startSolver.mock.calls[0][2];
+
+    const experimentRow = (experiment: number): ExperimentCompleteMessage => ({
+      type: 'EXPERIMENT_COMPLETE',
+      method: 'СТД',
+      experiment,
+      totalExperiments: 3,
+      circles: experiment * 2,
+      square: experiment * 50,
+      cost: experiment * 2.5,
+      time: `00:0${experiment}`,
+      bestX: experiment * 10,
+      bestY: experiment * 10,
+      uncovered: 100 - experiment * 10,
+      circleCoords: [{ x: experiment * 10, y: experiment * 10, rad: 20, cost: 1 }],
+    });
+
+    onComplete(experimentRow(1));
+    onComplete(experimentRow(2));
+    onComplete(experimentRow(3));
+
+    const finalMsg: CompleteMessage = {
+      type: 'COMPLETE',
+      method: 'СТД',
+      timeMs: 1500,
+      timeString: '00:03',
+      resultRow: {
+        ...completeRow,
+        circles: 6,
+        square: 150.0,
+        cost: 7.5,
+        time: '00:03',
+      },
+    };
+    onComplete(finalMsg);
+
+    expect(state.resultsHistory.value).toHaveLength(3);
+    expect(state.resultsHistory.value[0].Circles).toBe(2);
+    expect(state.resultsHistory.value[1].Circles).toBe(4);
+    expect(state.resultsHistory.value[2].Circles).toBe(6);
+    expect(state.circles.value).toEqual([{ x: 30, y: 30, rad: 20, cost: 1 }]);
+    expect(state.statusText.value).toBe('Завершён: 00:03');
+    expect(state.progress.value).toBe(100);
+  });
+
+  it('серия экспериментов (experimentsCount = 3): каждый EXPERIMENT_COMPLETE добавляет свою строку в историю и обновляет холст', () => {
+    const state = makeState({ experimentsCount: 3 });
+    state.pixels.value = validPixels();
+    const ops = usePlanOperations(state);
+
+    ops.runStdAlgorithm();
+    const onComplete = startSolver.mock.calls[0][2];
+
+    const experimentRow = (experiment: number): ExperimentCompleteMessage => ({
+      type: 'EXPERIMENT_COMPLETE',
+      method: 'СТД',
+      experiment,
+      totalExperiments: 3,
+      circles: experiment * 2,
+      square: experiment * 50,
+      cost: experiment * 2.5,
+      time: `00:0${experiment}`,
+      bestX: experiment * 10,
+      bestY: experiment * 10,
+      uncovered: 100 - experiment * 10,
+      circleCoords: [{ x: experiment * 10, y: experiment * 10, rad: 20, cost: 1 }],
+    });
+
+    // Приходят 3 промежуточных результата — по одному на каждый эксперимент.
+    onComplete(experimentRow(1));
+    onComplete(experimentRow(2));
+    onComplete(experimentRow(3));
+
+    expect(state.resultsHistory.value).toHaveLength(3);
+    expect(state.resultsHistory.value[0].Method).toBe('СТД');
+    expect(state.resultsHistory.value[0].Circles).toBe(2);
+    expect(state.resultsHistory.value[1].Circles).toBe(4);
+    expect(state.resultsHistory.value[2].Circles).toBe(6);
+    // Холст обновляется кругами последнего эксперимента.
+    expect(state.circles.value).toEqual([{ x: 30, y: 30, rad: 20, cost: 1 }]);
+    // Статус отражает последний эксперимент.
+    expect(state.statusText.value).toContain('эксперимент 3/3');
   });
 
   it('PSO запуск передаёт расширенные параметры роя', () => {

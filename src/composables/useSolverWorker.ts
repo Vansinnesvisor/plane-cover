@@ -64,6 +64,25 @@ export type CompleteMessage = {
   };
 };
 
+// Результат отдельного эксперимента в серии (воркер шлёт EXPERIMENT_COMPLETE на каждом шаге цикла).
+export type ExperimentCompleteMessage = {
+  type: 'EXPERIMENT_COMPLETE';
+  method: string;
+  experiment: number; // 1-based индекс эксперимента
+  totalExperiments: number;
+  circles: number; // N кругов этого эксперимента
+  square: number;
+  cost: number;
+  time: string;
+  bestX: number;
+  bestY: number;
+  uncovered: number;
+  circleCoords: Array<{ x: number; y: number; rad: number; cost: number }>; // для обновления холста
+};
+
+// Сообщение завершения (финальное COMPLETE или промежуточное EXPERIMENT_COMPLETE).
+export type SolverFinishMessage = CompleteMessage | ExperimentCompleteMessage;
+
 export type BuildGridResult = {
   type: 'BUILD_GRID_RESULT';
   method: string;
@@ -92,7 +111,7 @@ export function useSolverWorker(workerFactory: () => Worker = () => getWorker())
   const workerReady: Ref<boolean> = ref(false);
 
   let onStepCallback: ((update: StepUpdate) => void) | null = null;
-  let onCompleteCallback: ((msg: CompleteMessage) => void) | null = null;
+  let onCompleteCallback: ((msg: SolverFinishMessage) => void) | null = null;
   let onBuildGridCallback: ((msg: BuildGridResult) => void) | null = null;
 
   // Ссылка на воркёр текущего composable-экземпляра.
@@ -170,14 +189,24 @@ export function useSolverWorker(workerFactory: () => Worker = () => getWorker())
   ensureWorkerReady();
 
   const ensureWorkerListeners = (runId: number, worker: Worker): void => {
-    worker.onmessage = (e: MessageEvent<StepUpdate | CompleteMessage | BuildGridResult>) => {
+    worker.onmessage = (
+      e: MessageEvent<StepUpdate | CompleteMessage | ExperimentCompleteMessage | BuildGridResult>,
+    ) => {
       const msg = e.data;
       console.log('[Solver] WORKER_RECEIVED', {
         type: msg.type,
-        method: (msg as CompleteMessage).method,
+        method: (msg as CompleteMessage | ExperimentCompleteMessage).method,
       });
       if (msg.type === 'STEP_UPDATE' && onStepCallback && runId === currentRunId) {
         onStepCallback(msg);
+      } else if (
+        msg.type === 'EXPERIMENT_COMPLETE' &&
+        onCompleteCallback &&
+        runId === currentRunId
+      ) {
+        // Промежуточный результат отдельного эксперимента в серии — добавляет строку
+        // в таблицу «Результаты», но НЕ сбрасывает isRunning (серия ещё идёт).
+        onCompleteCallback(msg);
       } else if (
         (msg.type === 'COMPLETE' || msg.type === 'BUILD_GRID_RESULT') &&
         runId === currentRunId
@@ -220,6 +249,13 @@ export function useSolverWorker(workerFactory: () => Worker = () => getWorker())
       currentWorker.terminate();
       currentWorker = null;
     }
+    // При размонтировании компонента гарантированно завершаем общий воркёр-синглтон
+    // (workerInstance), чтобы следующий экземпляр useSolverWorker создал новый чистый
+    // воркёр и корректно получил сигнал READY вместо зависания на await ensureWorkerReady().
+    if (workerInstance) {
+      workerInstance.terminate();
+      workerInstance = null;
+    }
     readyPromise = null;
     workerReady.value = false;
   };
@@ -227,7 +263,7 @@ export function useSolverWorker(workerFactory: () => Worker = () => getWorker())
   const startSolver = async (
     request: SolverRequest,
     onStep: (update: StepUpdate) => void,
-    onComplete: (msg: CompleteMessage) => void,
+    onComplete: (msg: SolverFinishMessage) => void,
     onBuildGrid?: (msg: BuildGridResult) => void,
     onStart?: () => void,
   ): Promise<void> => {

@@ -14,7 +14,7 @@ import type { CoveringParams, PsoParams, CsaParams, SaParams } from '../types/gr
 import {
   useSolverWorker,
   type StepUpdate,
-  type CompleteMessage,
+  type SolverFinishMessage,
   type BuildGridResult,
 } from './useSolverWorker';
 import { parseImageFile, exportResultsToCsv, exportSettingsToCsv } from '../utils/fileHandlers';
@@ -47,21 +47,34 @@ export function usePlanOperations(
     uncoveredPixelsThreshold: state.config.value.uncoveredPixelsThreshold,
   });
 
-  const completeHandler = (msg: CompleteMessage): void => {
-    state.resultsHistory.value = [
-      ...state.resultsHistory.value,
-      new TableResults(
-        msg.resultRow.method,
-        msg.resultRow.circles,
-        msg.resultRow.square,
-        msg.resultRow.cost,
-        msg.resultRow.time,
-        msg.resultRow.bestX,
-        msg.resultRow.bestY,
-        msg.resultRow.uncovered,
-      ),
-    ];
-    state.statusText.value = `Завершён: ${msg.resultRow.time}`;
+  const completeHandler = (msg: SolverFinishMessage): void => {
+    // Промежуточный результат отдельного эксперимента в серии (EXPERIMENT_COMPLETE)
+    // — каждая итерация цикла экспериментов добавляет свою строку в таблицу «Результаты»
+    // и обновляет холст (как в C#: results.AddResults на каждом шаге цикла).
+    if (msg.type === 'EXPERIMENT_COMPLETE') {
+      state.resultsHistory.value = [
+        ...state.resultsHistory.value,
+        new TableResults(
+          msg.method,
+          msg.circles,
+          msg.square,
+          msg.cost,
+          msg.time,
+          msg.bestX,
+          msg.bestY,
+          msg.uncovered,
+        ),
+      ];
+      state.circles.value = msg.circleCoords;
+      state.statusText.value = `${msg.method}: эксперимент ${msg.experiment}/${msg.totalExperiments}`;
+      return;
+    }
+
+    // Финальное COMPLETE — не дублируем строку в таблице «Результаты»:
+    // каждая строка уже добавлена на соответствующем EXPERIMENT_COMPLETE.
+    // Обновляем только статус-бар и сбрасываем прогресс.
+    const row = msg.resultRow;
+    state.statusText.value = `Завершён: ${row.time}`;
     state.progress.value = 100;
   };
 
@@ -122,6 +135,13 @@ export function usePlanOperations(
       config.canvasHeight <= 0
     ) {
       alert('Некорректные размеры области: ширина и высота должны быть больше нуля');
+      return false;
+    }
+
+    // Количество экспериментов должно быть >= 1 (иначе цикл не выполнится ни разу
+    // и bestGrid останется null → падение на bestGrid!).
+    if (!config.experimentsCount || config.experimentsCount < 1) {
+      alert('Некорректное количество экспериментов: введите значение больше или равное 1');
       return false;
     }
 

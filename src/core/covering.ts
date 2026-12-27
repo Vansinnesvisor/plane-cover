@@ -145,7 +145,8 @@ export class Grid {
         const c = this.grid[i][j];
         if (
           c !== null &&
-          (c.outsideArea(0, 0, this.xf, this.yf) || !c.insideWhitePixels(this.pixels, this.width))
+          (c.outsideArea(0, 0, this.xf, this.yf) ||
+            !c.insideWhitePixels(this.pixels, this.width, this.height))
         ) {
           this.grid[i][j] = null;
         }
@@ -168,7 +169,7 @@ export class Grid {
         );
         if (
           !added.outsideArea(0, 0, this.xf, this.yf) &&
-          !!added.insideWhitePixels(this.pixels, this.width) &&
+          !!added.insideWhitePixels(this.pixels, this.width, this.height) &&
           !added.insideCircleInCircles(this.grid.flat() as Circle[], intersectsCoef)
         ) {
           this.grid[i][j] = new Circle(added.X, added.Y, added.rad, added.cost);
@@ -206,7 +207,7 @@ export class Grid {
           this.settingsList[i].Cost,
         );
         if (
-          added.insideWhitePixels(this.pixels, this.width) &&
+          added.insideWhitePixels(this.pixels, this.width, this.height) &&
           !added.insideCenterInCircles(this.grid) &&
           !added.insideCircleInCircles(this.grid.flat() as Circle[], intersectsCoef)
         ) {
@@ -232,7 +233,7 @@ export class Grid {
         this.settingsList[rdyn].Cost,
       );
       if (
-        added.insideWhitePixels(this.pixels, this.width) &&
+        added.insideWhitePixels(this.pixels, this.width, this.height) &&
         !added.insideCenterInCircles(this.grid) &&
         !added.insideCircleInCircles(this.grid.flat() as Circle[], intersectsCoef)
       ) {

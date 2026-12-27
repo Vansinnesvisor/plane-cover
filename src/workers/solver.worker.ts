@@ -67,6 +67,22 @@ type BuildGridResult = {
   metrics: { circles: number; square: number; cost: number; uncovered: number };
 };
 
+// Результат отдельного эксперимента в серии (как в C#: results.AddResults на каждом шаге цикла).
+type ExperimentCompleteMessage = {
+  type: 'EXPERIMENT_COMPLETE';
+  method: string;
+  experiment: number; // 1-based индекс эксперимента
+  totalExperiments: number;
+  circles: number; // N кругов этого эксперимента
+  square: number;
+  cost: number;
+  time: string;
+  bestX: number;
+  bestY: number;
+  uncovered: number;
+  circleCoords: { x: number; y: number; rad: number; cost: number }[]; // для обновления холста
+};
+
 // ============================================================================
 // Форматирование времени (как C# Stopwatch.Elapsed.ToString("mm\:ss"))
 // ============================================================================
@@ -128,21 +144,45 @@ self.onmessage = (e: MessageEvent<SolverRequest>) => {
         let bestCost = Number.MAX_VALUE;
 
         for (let exp = 0; exp < experiments; exp++) {
+          const expStart = performance.now();
           const grid = new Grid(params);
           grid.runCovering(params.useHexagonGrid, params.intersectsCoef);
           grid.circleCount();
 
           // FindAndCover пока есть непокрытые пиксели выше порога (как в WPF: while (uncovered > threshold))
-          // Если за проход не добавлено ни одного круга,remaining точки не覆ваемы — прерываем цикл,
+          // Если за проход не добавлено ни одного круга, remaining точки не покрываемы — прерываем цикл,
           // чтобы избежать бесконечного цикла (в C# FindAndCover возвращает количество добавленных кругов).
+          // В оригинале WPF на этапе финального допокрытия FindAndCover вызывается с константой 2,
+          // а не с intersectsCoef из UI (см. MainWindow.xaml.cs:309).
           while (grid.countUncoveredPixels() > params.uncoveredPixelsThreshold) {
             const uncovered = grid.getUncoveredPixels();
-            const added = grid.findAndCover(uncovered, params.intersectsCoef);
+            const added = grid.findAndCover(uncovered, 2);
             grid.circleCount();
             if (added === 0) {
               break;
             }
           }
+
+          grid.circleCount();
+          const expElapsedMs = performance.now() - expStart;
+          const expTimeString = formatTime(expElapsedMs);
+
+          // Каждый эксперимент серии — отдельная строка в таблице «Результаты» (как в C#:
+          // results.AddResults на каждой итерации цикла экспериментов).
+          self.postMessage({
+            type: 'EXPERIMENT_COMPLETE',
+            method: solveMethod,
+            experiment: exp + 1,
+            totalExperiments: experiments,
+            circles: grid.N,
+            square: grid.square,
+            cost: grid.cost,
+            time: expTimeString,
+            bestX: grid.x0,
+            bestY: grid.y0,
+            uncovered: grid.countUncoveredPixels(),
+            circleCoords: extractCircles(grid),
+          } as ExperimentCompleteMessage);
 
           if (grid.N <= bestN && grid.square < bestSquare && grid.cost < bestCost) {
             bestN = grid.N;
@@ -181,6 +221,7 @@ self.onmessage = (e: MessageEvent<SolverRequest>) => {
         let bestCost = Number.MAX_VALUE;
 
         for (let exp = 0; exp < experiments; exp++) {
+          const expStart = performance.now();
           const global = solvePso(params, (iter, numIter, globalGrid) => {
             const progress = Math.trunc((iter / numIter) * 100);
             self.postMessage({
@@ -203,14 +244,37 @@ self.onmessage = (e: MessageEvent<SolverRequest>) => {
           global.circleCount();
 
           // FindAndCover пока есть непокрытые пиксели выше порога (как в WPF)
+          // В оригинале WPF на этапе финального допокрытия FindAndCover вызывается с константой 2,
+          // а не с intersectsCoef из UI (см. MainWindow.xaml.cs:375).
           while (global.countUncoveredPixels() > params.uncoveredPixelsThreshold) {
             const uncovered = global.getUncoveredPixels();
-            const added = global.findAndCover(uncovered, params.intersectsCoef);
+            const added = global.findAndCover(uncovered, 2);
             global.circleCount();
             if (added === 0) {
               break;
             }
           }
+
+          global.circleCount();
+          const expElapsedMs = performance.now() - expStart;
+          const expTimeString = formatTime(expElapsedMs);
+
+          // Каждый эксперимент серии — отдельная строка в таблице «Результаты» (как в C#:
+          // results.AddResults на каждой итерации цикла экспериментов).
+          self.postMessage({
+            type: 'EXPERIMENT_COMPLETE',
+            method: solveMethod,
+            experiment: exp + 1,
+            totalExperiments: experiments,
+            circles: global.N,
+            square: global.square,
+            cost: global.cost,
+            time: expTimeString,
+            bestX: global.x0,
+            bestY: global.y0,
+            uncovered: global.countUncoveredPixels(),
+            circleCoords: extractCircles(global),
+          } as ExperimentCompleteMessage);
 
           if (global.N <= bestN && global.square < bestSquare && global.cost < bestCost) {
             bestN = global.N;
@@ -232,6 +296,7 @@ self.onmessage = (e: MessageEvent<SolverRequest>) => {
         let bestCost = Number.MAX_VALUE;
 
         for (let exp = 0; exp < experiments; exp++) {
+          const expStart = performance.now();
           const global = solveCsa(params, (iter, numIter, globalGrid) => {
             const progress = Math.trunc((iter / numIter) * 100);
             self.postMessage({
@@ -254,14 +319,37 @@ self.onmessage = (e: MessageEvent<SolverRequest>) => {
           global.circleCount();
 
           // FindAndCover пока есть непокрытые пиксели выше порога (как в WPF)
+          // В оригинале WPF на этапе финального допокрытия FindAndCover вызывается с константой 2,
+          // а не с intersectsCoef из UI (см. MainWindow.xaml.cs:421).
           while (global.countUncoveredPixels() > params.uncoveredPixelsThreshold) {
             const uncovered = global.getUncoveredPixels();
-            const added = global.findAndCover(uncovered, params.intersectsCoef);
+            const added = global.findAndCover(uncovered, 2);
             global.circleCount();
             if (added === 0) {
               break;
             }
           }
+
+          global.circleCount();
+          const expElapsedMs = performance.now() - expStart;
+          const expTimeString = formatTime(expElapsedMs);
+
+          // Каждый эксперимент серии — отдельная строка в таблице «Результаты» (как в C#:
+          // results.AddResults на каждой итерации цикла экспериментов).
+          self.postMessage({
+            type: 'EXPERIMENT_COMPLETE',
+            method: solveMethod,
+            experiment: exp + 1,
+            totalExperiments: experiments,
+            circles: global.N,
+            square: global.square,
+            cost: global.cost,
+            time: expTimeString,
+            bestX: global.x0,
+            bestY: global.y0,
+            uncovered: global.countUncoveredPixels(),
+            circleCoords: extractCircles(global),
+          } as ExperimentCompleteMessage);
 
           if (global.N <= bestN && global.square < bestSquare && global.cost < bestCost) {
             bestN = global.N;
@@ -284,6 +372,7 @@ self.onmessage = (e: MessageEvent<SolverRequest>) => {
         let bestCost = Number.MAX_VALUE;
 
         for (let exp = 0; exp < experiments; exp++) {
+          const expStart = performance.now();
           const annealed = solveSa(params, (iter, temperature, globalGrid) => {
             // SA не имеет фиксированного количества итераций, прогресс по температуре
             const progress = Math.trunc(
@@ -310,6 +399,27 @@ self.onmessage = (e: MessageEvent<SolverRequest>) => {
 
           // В оригинале WPF цикл FindAndCover для ИО закомментирован — не делаем
           // (см. MainWindow.xaml.cs annealingAlgorithmButton_Click)
+
+          annealed.circleCount();
+          const expElapsedMs = performance.now() - expStart;
+          const expTimeString = formatTime(expElapsedMs);
+
+          // Каждый эксперимент серии — отдельная строка в таблице «Результаты» (как в C#:
+          // results.AddResults на каждой итерации цикла экспериментов).
+          self.postMessage({
+            type: 'EXPERIMENT_COMPLETE',
+            method: solveMethod,
+            experiment: exp + 1,
+            totalExperiments: experiments,
+            circles: annealed.N,
+            square: annealed.square,
+            cost: annealed.cost,
+            time: expTimeString,
+            bestX: annealed.x0,
+            bestY: annealed.y0,
+            uncovered: annealed.countUncoveredPixels(),
+            circleCoords: extractCircles(annealed),
+          } as ExperimentCompleteMessage);
 
           if (annealed.N <= bestN && annealed.square < bestSquare && annealed.cost < bestCost) {
             bestN = annealed.N;

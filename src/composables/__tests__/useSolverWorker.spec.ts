@@ -75,6 +75,49 @@ function createMockWorker(): MockWorker {
 const workerFactory = () => createMockWorker() as unknown as Worker;
 
 // ---------------------------------------------------------------------------
+// Подмена глобального Web Worker. В happy-dom/Node нет Worker, поэтому
+// подменяем его моком, который эмулирует реальный воркёр: при تعيينе
+// onmessage отправляет READY ровно один раз (как при инициализации).
+// Это необходимо, т.к. useSolverWorker по дефолтной фабрике создаёт
+// `new SolverWorker()`, а SolverWorker — класс, расширяющий Worker.
+// ---------------------------------------------------------------------------
+
+class RealWorkerStub {
+  postMessage = vi.fn();
+  terminate = vi.fn();
+  private onMsg: ((e: { data: unknown }) => void) | null = null;
+  private readySent = false;
+
+  constructor() {
+    workerInstances.push(this);
+  }
+
+  set onmessage(cb: ((e: { data: unknown }) => void) | null) {
+    this.onMsg = cb;
+    // READY отправляется ровно один раз (как у реального воркёра при инициализации).
+    if (cb && !this.readySent) {
+      this.readySent = true;
+      queueMicrotask(() => cb({ data: { type: 'READY' } }));
+    }
+  }
+
+  set onerror(_cb: (() => void) | null) {
+    // не используется в этом тесте
+  }
+
+  receive(data: unknown): void {
+    this.onMsg?.({ data });
+  }
+}
+
+const workerInstances: RealWorkerStub[] = [];
+
+// Подменяем глобальный Worker (в happy-dom/Node его нет). Реальный inline-
+// воркёр — класс `extends Worker`, поэтому подмена перехватывает
+// `new SolverWorker()` в `getWorker()`.
+globalThis.Worker = RealWorkerStub as unknown as typeof Worker;
+
+// ---------------------------------------------------------------------------
 // Тесты
 // ---------------------------------------------------------------------------
 
@@ -364,5 +407,49 @@ describe('useSolverWorker — защита буфера пикселей и по
     expect(second.params.pixels.length).toBe(50);
     // Оригинальный буфер первого запуска не обнулён.
     expect(pixels.byteLength).toBe(50);
+  });
+});
+
+describe('useSolverWorker — повторная инициализация после размонтирования', () => {
+  beforeEach(() => {
+    workerInstances.length = 0;
+  });
+
+  afterEach(() => {
+    // Восстанавливаем глобальный Worker, чтобы не влиять на остальные спеки.
+    delete (globalThis as unknown as { Worker?: unknown }).Worker;
+  });
+
+  it('первый экземпляр получает READY, после terminateWorker новый экземпляр получает READY и завершает расчёт', async () => {
+    const onComplete = vi.fn();
+
+    // --- Первый экземпляр composable (дефолтная фабрика -> общий workerInstance) ---
+    const { workerReady: workerReady1, terminateWorker: releaseWorker1 } = useSolverWorker();
+
+    // READY приходит асинхронно (queueMicrotask) после установки onmessage.
+    await Promise.resolve();
+    expect(workerReady1.value).toBe(true);
+
+    // Размонтирование компонента: releaseWorker должен завершить workerInstance,
+    // обнулить workerInstance и readyPromise.
+    releaseWorker1();
+    expect(workerInstances[0]!.terminate).toHaveBeenCalled();
+
+    // --- Второй экземпляр composable (должен создать чистый воркёр) ---
+    const { startSolver: startSolver2 } = useSolverWorker();
+    expect(workerInstances.length).toBe(2);
+
+    // startSolver ждёт READY нового воркёра, посылает запрос и завершается по COMPLETE.
+    await startSolver2(
+      { type: 'RUN_STD', params: emptyParams, experiments: 1 },
+      () => {},
+      onComplete,
+    );
+
+    const workerB = workerInstances[workerInstances.length - 1]!;
+    workerB.receive(completeMsg);
+
+    expect(onComplete).toHaveBeenCalledTimes(1);
+    expect(onComplete).toHaveBeenCalledWith(completeMsg);
   });
 });
