@@ -1,0 +1,13 @@
+{
+  "$schema": "https://oxc.dev/schemas/oxlintrc.json",
+  "plugins": ["typescript", "unicorn"],
+  "ignorePatterns": ["dist/**", "node_modules/**"],
+  "rules": {
+    "typescript/no-unused-vars": "warn",
+    "typescript/no-explicit-any": "warn",
+    "unicorn/no-empty-file": "warn",
+    "unicorn/prefer-ternary": "warn",
+    "unicorn/no-null": "off",
+    "unicorn/no-array-reduce": "off"
+  }
+}

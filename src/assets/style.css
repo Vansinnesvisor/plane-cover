@@ -1,0 +1,78 @@
+/* Базовые стили приложения PlaneCover — светлая тема */
+
+:root {
+  --bg: #f0f2f5;
+  --panel-bg: #ffffff;
+  --border: #cbd5e1;
+  --text: #111827;
+  --text-muted: #6b7280;
+  --btn-bg: #ffffff;
+  --btn-border: #cbd5e1;
+  --btn-hover: #f1f5f9;
+  --btn-hover-border: #94a3b8;
+  --toolbar-bg: #ffffff;
+  --status-bg: #f8fafc;
+  --canvas-bg: #f8fafc;
+  --progress-fill: #3b82f6;
+
+  --sans: system-ui, 'Segoe UI', Roboto, sans-serif;
+}
+
+* {
+  box-sizing: border-box;
+}
+
+body {
+  margin: 0;
+  font-family: var(--sans);
+  background: var(--bg);
+  color: var(--text);
+  font-size: 13px;
+}
+
+input,
+select {
+  background: #ffffff;
+  color: #111827;
+  border: 1px solid var(--btn-border);
+  border-radius: 4px;
+  padding: 4px 8px;
+  font-size: 13px;
+  font-family: inherit;
+}
+
+input:focus,
+select:focus {
+  outline: none;
+  border-color: #3b82f6;
+}
+
+.btn {
+  width: 100%;
+  padding: 6px 12px;
+  font-size: 13px;
+  font-family: inherit;
+  cursor: pointer;
+  background: var(--btn-bg);
+  border: 1px solid var(--btn-border);
+  border-radius: 4px;
+  color: var(--text);
+  transition:
+    background 0.15s,
+    border-color 0.15s;
+}
+
+.btn:hover:not(:disabled) {
+  background: var(--btn-hover);
+  border-color: var(--btn-hover-border);
+}
+
+.btn:disabled {
+  opacity: 0.5;
+  cursor: not-allowed;
+  background: #f8fafc;
+}
+
+.hidden-input {
+  display: none;
+}

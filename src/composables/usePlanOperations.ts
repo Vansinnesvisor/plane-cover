@@ -1,0 +1,414 @@
+/**
+ * Бизнес-логика операций симуляции покрытия PlaneCover.
+ *
+ * Инкапсулирует генерацию планов, запуск алгоритмов покрытия через Web Worker,
+ * работу с растровыми файлами и CSV, сброс состояния и обновление конфигурации.
+ * Принимает состояние из useSimulationState() и использует useSolverWorker()
+ * для общения с воркером.
+ */
+
+import { onUnmounted } from 'vue';
+import { useSimulationState } from './useSimulationState';
+import type { SimulationConfig } from '../types/simulation-config';
+import type { CoveringParams, PsoParams, CsaParams, SaParams } from '../types/grid-types';
+import {
+  useSolverWorker,
+  type StepUpdate,
+  type CompleteMessage,
+  type BuildGridResult,
+} from './useSolverWorker';
+import { parseImageFile, exportResultsToCsv, exportSettingsToCsv } from '../utils/fileHandlers';
+import { generateRandomObstacles, generateMartemianovoPlan } from '../core/index';
+import { TableResults, TableSettings } from '../types/table-settings';
+
+// Создаёт набор операций симуляции над переданным состоянием.
+// workerFactory — опциональная фабрика воркёра (для тестирования подменяется на мок).
+// По умолчанию используется useSolverWorker() с модульным 싱글тоном.
+export function usePlanOperations(
+  state: ReturnType<typeof useSimulationState>,
+  workerFactory?: () => Worker,
+) {
+  const { startSolver, stopSolver, terminateWorker } = useSolverWorker(workerFactory);
+
+  const buildParams = (): CoveringParams => ({
+    minRad: state.config.value.minCircleRadius,
+    maxRad: state.config.value.maxCircleRadius,
+    settingsList: state.config.value.settingsList,
+    pixels: state.pixels.value || new Uint8Array(0),
+    width: state.config.value.canvasWidth,
+    height: state.config.value.canvasHeight,
+    x0: state.config.value.initPointX,
+    y0: state.config.value.initPointY,
+    intersectsCoef: state.config.value.intersectsCoef,
+    // Флаг типа сетки: гексагональная или обычная случайная.
+    // Берется из конфига (галочка "Гексагональная сетка" в ParametersSidebar),
+    // а не из state.showGrid (ко manage отображение линейки сетки на canvas).
+    useHexagonGrid: state.config.value.useHexagonGrid,
+    uncoveredPixelsThreshold: state.config.value.uncoveredPixelsThreshold,
+  });
+
+  const completeHandler = (msg: CompleteMessage): void => {
+    state.resultsHistory.value = [
+      ...state.resultsHistory.value,
+      new TableResults(
+        msg.resultRow.method,
+        msg.resultRow.circles,
+        msg.resultRow.square,
+        msg.resultRow.cost,
+        msg.resultRow.time,
+        msg.resultRow.bestX,
+        msg.resultRow.bestY,
+        msg.resultRow.uncovered,
+      ),
+    ];
+    state.statusText.value = `Завершён: ${msg.resultRow.time}`;
+    state.progress.value = 100;
+  };
+
+  // Алгоритмы покрытия
+
+  const runStdAlgorithm = (): void => {
+    runAlgorithm('RUN_STD');
+  };
+
+  const runPsoAlgorithm = (): void => {
+    runAlgorithm('RUN_PSO');
+  };
+
+  const runCsaAlgorithm = (): void => {
+    runAlgorithm('RUN_CSA');
+  };
+
+  const runSaAlgorithm = (): void => {
+    runAlgorithm('RUN_SA');
+  };
+
+  const validateBeforeRun = (): boolean => {
+    const config = state.config.value;
+
+    // Убеждаемся, что буфер пикселей соответствует текущим размерам области.
+    // После смены ширины/высоты в полях ввода (без повторной генерации плана)
+    // или после перезагрузки pixels.value может быть пустым или иметь неверную
+    // длину — в этом случае пересоздаём чистый белый буфер width * height.
+    const expectedLength = config.canvasWidth * config.canvasHeight;
+    // Пересоздаём буфер только если размеры корректны (положительные), иначе
+    // последующая проверка ширины/высоты сама выдаст понятную ошибку.
+    if (
+      expectedLength > 0 &&
+      (!state.pixels.value || state.pixels.value.length !== expectedLength)
+    ) {
+      state.pixels.value = new Uint8Array(expectedLength).fill(1);
+      console.log('[Solver] пересоздан буфер пикселей', {
+        width: config.canvasWidth,
+        height: config.canvasHeight,
+        length: expectedLength,
+      });
+    }
+
+    if (!state.pixels.value) {
+      alert('Сначала сгенерируйте план или загрузите изображение');
+      return false;
+    }
+
+    if (!config.settingsList || config.settingsList.length === 0) {
+      alert('Задайте хотя бы одну настройку радиуса в таблице настроек перед запуском');
+      return false;
+    }
+
+    if (
+      !config.canvasWidth ||
+      config.canvasWidth <= 0 ||
+      !config.canvasHeight ||
+      config.canvasHeight <= 0
+    ) {
+      alert('Некорректные размеры области: ширина и высота должны быть больше нуля');
+      return false;
+    }
+
+    return true;
+  };
+
+  const runAlgorithm = async (
+    type: 'RUN_STD' | 'RUN_PSO' | 'RUN_CSA' | 'RUN_SA',
+  ): Promise<void> => {
+    if (!validateBeforeRun()) {
+      return;
+    }
+
+    const exps = state.config.value.experimentsCount;
+
+    // onStart очищает холст ПРЯМО ПЕРЕД postMessage (внутри startSolver),
+    // чтобы при смене алгоритма на экране не оставались круги прошлого эксперимента.
+    const onStartAlgorithm = (): void => {
+      state.circles.value = [];
+      state.progress.value = 0;
+      state.statusText.value = 'Начало расчёта…';
+    };
+
+    switch (type) {
+      case 'RUN_STD':
+        startSolver(
+          { type: 'RUN_STD', params: buildParams(), experiments: exps },
+          (update: StepUpdate) => {
+            state.progress.value = update.progress;
+            state.statusText.value = `СТД: итерация ${update.iter}/${update.totalIter}`;
+            state.circles.value = update.circles;
+          },
+          completeHandler,
+          undefined,
+          onStartAlgorithm,
+        );
+        break;
+
+      case 'RUN_PSO': {
+        const params = buildParams() as PsoParams & CoveringParams;
+        params.w = state.config.value.inertiaWeight;
+        params.c1 = state.config.value.cognitiveWeight;
+        params.c2 = state.config.value.socialWeight;
+        params.numParticles = state.config.value.swarmSize;
+        params.numIter = state.config.value.numIterations;
+        params.solveMethod = ['МРЧ 1', 'МРЧ 2', 'МРЧ 3', 'МРЧ 4', 'МРЧ 5', 'МРЧ 6'][
+          state.config.value.psoSelectIndex
+        ];
+        startSolver(
+          { type: 'RUN_PSO', params, experiments: exps },
+          (update: StepUpdate) => {
+            state.progress.value = update.progress;
+            state.statusText.value = `МРЧ (${params.solveMethod}): итерация ${update.iter}/${update.totalIter}`;
+            state.circles.value = update.circles;
+          },
+          completeHandler,
+          undefined,
+          onStartAlgorithm,
+        );
+        break;
+      }
+
+      case 'RUN_CSA': {
+        const params = buildParams() as CsaParams & CoveringParams;
+        params.fl = state.config.value.crowFlyLength;
+        params.ap = state.config.value.crowAwareness;
+        params.numCrows = state.config.value.crowSize;
+        params.numIter = state.config.value.numIterations;
+        startSolver(
+          { type: 'RUN_CSA', params, experiments: exps },
+          (update: StepUpdate) => {
+            state.progress.value = update.progress;
+            state.statusText.value = `ВАП: итерация ${update.iter}/${update.totalIter}`;
+            state.circles.value = update.circles;
+          },
+          completeHandler,
+          undefined,
+          onStartAlgorithm,
+        );
+        break;
+      }
+
+      case 'RUN_SA': {
+        const params = buildParams() as SaParams & CoveringParams;
+        params.temperature = state.config.value.annealingTemperature;
+        params.alpha = state.config.value.annealingAlpha;
+        startSolver(
+          { type: 'RUN_SA', params, experiments: exps },
+          (update: StepUpdate) => {
+            state.progress.value = update.progress;
+            state.statusText.value = `ИО: итерация ${update.iter}`;
+            state.circles.value = update.circles;
+          },
+          completeHandler,
+          undefined,
+          onStartAlgorithm,
+        );
+        break;
+      }
+    }
+  };
+
+  // Построение предварительной сетки
+
+  const buildGrid = (): void => {
+    if (!validateBeforeRun()) {
+      return;
+    }
+
+    startSolver(
+      { type: 'BUILD_GRID', params: buildParams() },
+      () => {},
+      () => {},
+      (msg: BuildGridResult) => {
+        state.progress.value = 100;
+        state.statusText.value = `Сетка построена: ${msg.metrics.circles} кругов, непокрыто пикселей: ${msg.metrics.uncovered}`;
+        state.circles.value = msg.circles;
+      },
+    );
+  };
+
+  // Генерация планов
+
+  const generateRandomPlan = (): void => {
+    // Останавливаем любого зависшего воркера перед новой сессией.
+    stopSolver();
+    const { pixels: newPixels, polygons } = generateRandomObstacles(
+      state.config.value.obstaclesCount,
+      state.config.value.canvasWidth,
+      state.config.value.canvasHeight,
+    );
+    state.pixels.value = newPixels;
+    state.obstaclePolygons.value = polygons;
+    state.circles.value = [];
+    state.statusText.value = `План сгенерирован: ${state.config.value.canvasWidth}x${state.config.value.canvasHeight}, ${state.config.value.obstaclesCount} препятствий`;
+    state.progress.value = 0;
+  };
+
+  const generateMartemianovo = (): void => {
+    // Останавливаем любого зависшего воркера перед новой сессией.
+    stopSolver();
+    state.config.value = { ...state.config.value, canvasWidth: 409, canvasHeight: 603 };
+    const { pixels: newPixels, polygons } = generateMartemianovoPlan();
+    state.pixels.value = newPixels;
+    state.obstaclePolygons.value = polygons;
+    state.circles.value = [];
+    state.statusText.value = `Мартемьяново: 409x603`;
+    state.progress.value = 0;
+  };
+
+  // Работа с файлами
+
+  const handleOpenFile = (file: File): void => {
+    if (!file.type.startsWith('image/') && !file.name.match(/\.(png|bmp)$/i)) return;
+    parseImageFile(file)
+      .then((parsed) => {
+        state.config.value = {
+          ...state.config.value,
+          canvasWidth: parsed.width,
+          canvasHeight: parsed.height,
+        };
+        state.pixels.value = parsed.pixels;
+        state.obstaclePolygons.value = null;
+        state.circles.value = [];
+        state.statusText.value = `Изображение загружено: ${parsed.width}x${parsed.height}`;
+        state.progress.value = 0;
+      })
+      .catch((err) => {
+        alert(`Ошибка загрузки изображения: ${err instanceof Error ? err.message : err}`);
+      });
+  };
+
+  const savePlan = (): void => {
+    const canvas = document.querySelector('canvas');
+    if (!canvas) return;
+    const link = document.createElement('a');
+    link.download = `PlaneCover-${state.config.value.canvasWidth}x${state.config.value.canvasHeight}.png`;
+    link.href = canvas.toDataURL('image/png');
+    link.click();
+    state.statusText.value = 'План сохранен';
+  };
+
+  const exitApp = (): void => {
+    window.close();
+  };
+
+  // Состояние / сброс
+
+  const clearArea = (): void => {
+    // Останавливаем любого зависшего воркера перед очисткой.
+    stopSolver();
+    // Очищаем до чистого белого листа, а не null — чтобы кнопки алгоритмов
+    // оставались активными и пиксели имели ненулевую длину width * height.
+    state.pixels.value = new Uint8Array(
+      state.config.value.canvasWidth * state.config.value.canvasHeight,
+    ).fill(1);
+    state.obstaclePolygons.value = null;
+    state.circles.value = [];
+    state.resultsHistory.value = [];
+    state.statusText.value = 'Область очищена';
+    state.progress.value = 0;
+  };
+
+  // Настройки радиусов
+
+  const addSettingsRow = (): void => {
+    state.radiusSettings.add();
+  };
+
+  const clearSettingsFromTable = (): void => {
+    state.radiusSettings.clear();
+  };
+
+  const updateSettingsList = (val: TableSettings[]): void => {
+    state.radiusSettings.update(val);
+  };
+
+  // Результаты
+
+  const clearResultsFromTable = (): void => {
+    state.resultsHistory.value = [];
+    state.statusText.value = 'Результаты очищены';
+  };
+
+  const saveSettingsCsv = (): void => {
+    exportSettingsToCsv(state.radiusSettings.list);
+    state.statusText.value = 'Настройки сохранены в CSV';
+  };
+
+  const saveResultsCsv = (): void => {
+    exportResultsToCsv(state.resultsHistory.value);
+    state.statusText.value = 'Результаты сохранены в CSV';
+  };
+
+  // Конфигурация
+
+  const updateConfigFromSidebar = (val: SimulationConfig): void => {
+    state.config.value = val;
+  };
+
+  const updateCoeffConfig = (
+    key: 'intersectsCoef' | 'uncoveredPixelsThreshold',
+    event: Event,
+  ): void => {
+    const input = event.target as HTMLInputElement;
+    const cleaned = input.value.replace(',', '.').trim();
+    const parsed = parseFloat(cleaned);
+    const currentValue = (state.config.value as unknown as Record<string, number>)[key];
+    const value = isNaN(parsed) ? currentValue : parsed;
+    state.config.value = { ...state.config.value, [key]: value } as SimulationConfig;
+  };
+
+  // Жизненный цикл
+
+  // Инициализируем чистый белый буфер пикселей при старте composable, чтобы
+  // кнопка «Покрытие области» работала даже на чистом листе без предварительной
+  // генерации плана (после перезагрузки или нажатия «Очистить»).
+  const { canvasWidth, canvasHeight } = state.config.value;
+  if (canvasWidth > 0 && canvasHeight > 0) {
+    state.pixels.value = new Uint8Array(canvasWidth * canvasHeight).fill(1);
+  }
+
+  onUnmounted(() => {
+    terminateWorker();
+  });
+
+  return {
+    buildParams,
+    runStdAlgorithm,
+    runPsoAlgorithm,
+    runCsaAlgorithm,
+    runSaAlgorithm,
+    runAlgorithm,
+    buildGrid,
+    generateRandomPlan,
+    generateMartemianovo,
+    handleOpenFile,
+    savePlan,
+    exitApp,
+    clearArea,
+    addSettingsRow,
+    clearSettingsFromTable,
+    updateSettingsList,
+    clearResultsFromTable,
+    saveSettingsCsv,
+    saveResultsCsv,
+    updateConfigFromSidebar,
+    updateCoeffConfig,
+  };
+}
