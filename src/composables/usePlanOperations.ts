@@ -30,6 +30,10 @@ export function usePlanOperations(
 ) {
   const { startSolver, stopSolver, terminateWorker } = useSolverWorker(workerFactory);
 
+  // Текущий номер эксперимента (1-based). Обновляется в completeHandler при EXPERIMENT_COMPLETE.
+  // Объявлен здесь, чтобы быть доступным и в runAlgorithm, и в completeHandler.
+  let currentExperiment = 1;
+
   const buildParams = (): CoveringParams => {
     // C# MainWindow.xaml.cs: перед каждым запуском сортирует settingsList по Radius
     // и берёт minRad/maxRad из первого/последнего элемента.
@@ -58,15 +62,21 @@ export function usePlanOperations(
   };
 
   // Обновляет liveStats из StepUpdate (общий для всех алгоритмов).
-  const updateLiveStatsFromStep = (update: StepUpdate): void => {
+  // experimentNum / totalExperiments — номер текущего эксперимента и всего экспериментов
+  // (отличаются от update.iter/update.totalIter, которые для МРЧ/ВАП/ИО — внутренние итерации алгоритма).
+  const updateLiveStatsFromStep = (
+    update: StepUpdate,
+    experimentNum: number,
+    totalExperiments: number,
+  ): void => {
     state.liveStats.value = {
       method: update.method,
       circles: update.metrics.circles,
       square: update.metrics.square,
       cost: update.metrics.cost,
       uncovered: update.metrics.uncovered,
-      iter: update.iter,
-      totalIter: update.totalIter,
+      iter: experimentNum,
+      totalIter: totalExperiments,
       bestX: update.bestX,
       bestY: update.bestY,
       elapsedMs: update.elapsedMs,
@@ -131,6 +141,9 @@ export function usePlanOperations(
       state.circles.value = msg.circleCoords;
       state.statusText.value = `${msg.method}: эксперимент ${msg.experiment}/${msg.totalExperiments}`;
       updateLiveStatsFromExperimentComplete(msg);
+      // Увеличиваем счётчик экспериментов для следующего эксперимента
+      // (как в WPF: countExperimentsLabel обновляется в начале следующего цикла).
+      currentExperiment = Math.min(currentExperiment + 1, msg.totalExperiments);
       return;
     }
 
@@ -232,6 +245,7 @@ export function usePlanOperations(
       state.statusText.value = 'Начало расчёта…';
       state.resetLiveStats();
       state.isRunning.value = true;
+      currentExperiment = 1; // Сброс счётчика экспериментов при старте
     };
 
     switch (type) {
@@ -242,7 +256,7 @@ export function usePlanOperations(
             state.progress.value = update.progress;
             state.statusText.value = `СТД: итерация ${update.iter}/${update.totalIter}`;
             state.circles.value = update.circles;
-            updateLiveStatsFromStep(update);
+            updateLiveStatsFromStep(update, currentExperiment, exps);
           },
           completeHandler,
           undefined,
@@ -266,7 +280,7 @@ export function usePlanOperations(
             state.progress.value = update.progress;
             state.statusText.value = `МРЧ (${params.solveMethod}): итерация ${update.iter}/${update.totalIter}`;
             state.circles.value = update.circles;
-            updateLiveStatsFromStep(update);
+            updateLiveStatsFromStep(update, currentExperiment, exps);
           },
           completeHandler,
           undefined,
@@ -287,7 +301,7 @@ export function usePlanOperations(
             state.progress.value = update.progress;
             state.statusText.value = `ВАП: итерация ${update.iter}/${update.totalIter}`;
             state.circles.value = update.circles;
-            updateLiveStatsFromStep(update);
+            updateLiveStatsFromStep(update, currentExperiment, exps);
           },
           completeHandler,
           undefined,
@@ -306,7 +320,7 @@ export function usePlanOperations(
             state.progress.value = update.progress;
             state.statusText.value = `ИО: итерация ${update.iter}`;
             state.circles.value = update.circles;
-            updateLiveStatsFromStep(update);
+            updateLiveStatsFromStep(update, currentExperiment, exps);
           },
           completeHandler,
           undefined,
