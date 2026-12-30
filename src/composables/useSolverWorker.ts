@@ -45,6 +45,11 @@ export type StepUpdate = {
   progress: number; // 0..100
   circles: Array<{ x: number; y: number; rad: number; cost: number }>;
   metrics: { circles: number; square: number; cost: number; uncovered: number };
+  // Промежуточные значения лучших координат и затраченного времени (как в WPF).
+  // Обновляются на каждой итерации алгоритма для живого отображения в карточке «Результаты».
+  bestX?: number;
+  bestY?: number;
+  elapsedMs?: number;
 };
 
 export type CompleteMessage = {

@@ -23,29 +23,92 @@ import { TableResults, TableSettings } from '../types/table-settings';
 
 // Создаёт набор операций симуляции над переданным состоянием.
 // workerFactory — опциональная фабрика воркёра (для тестирования подменяется на мок).
-// По умолчанию используется useSolverWorker() с модульным 싱글тоном.
+// По умолчанию используется useSolverWorker() с модульным синглтоном.
 export function usePlanOperations(
   state: ReturnType<typeof useSimulationState>,
   workerFactory?: () => Worker,
 ) {
   const { startSolver, stopSolver, terminateWorker } = useSolverWorker(workerFactory);
 
-  const buildParams = (): CoveringParams => ({
-    minRad: state.config.value.minCircleRadius,
-    maxRad: state.config.value.maxCircleRadius,
-    settingsList: state.config.value.settingsList,
-    pixels: state.pixels.value || new Uint8Array(0),
-    width: state.config.value.canvasWidth,
-    height: state.config.value.canvasHeight,
-    x0: state.config.value.initPointX,
-    y0: state.config.value.initPointY,
-    intersectsCoef: state.config.value.intersectsCoef,
-    // Флаг типа сетки: гексагональная или обычная случайная.
-    // Берется из конфига (галочка "Гексагональная сетка" в ParametersSidebar),
-    // а не из state.showGrid (ко manage отображение линейки сетки на canvas).
-    useHexagonGrid: state.config.value.useHexagonGrid,
-    uncoveredPixelsThreshold: state.config.value.uncoveredPixelsThreshold,
-  });
+  const buildParams = (): CoveringParams => {
+    // C# MainWindow.xaml.cs: перед каждым запуском сортирует settingsList по Radius
+    // и берёт minRad/maxRad из первого/последнего элемента.
+    // В TS мы повторяем эту логику, игнорируя отдельные поля minCircleRadius/maxCircleRadius.
+    const sortedSettings = [...state.config.value.settingsList].sort((a, b) => a.Radius - b.Radius);
+    const minRad = sortedSettings[0]?.Radius ?? state.config.value.minCircleRadius;
+    const maxRad =
+      sortedSettings[sortedSettings.length - 1]?.Radius ?? state.config.value.maxCircleRadius;
+
+    return {
+      minRad,
+      maxRad,
+      settingsList: sortedSettings,
+      pixels: state.pixels.value || new Uint8Array(0),
+      width: state.config.value.canvasWidth,
+      height: state.config.value.canvasHeight,
+      x0: state.config.value.initPointX,
+      y0: state.config.value.initPointY,
+      intersectsCoef: state.config.value.intersectsCoef,
+      // Флаг типа сетки: гексагональная или обычная случайная.
+      // Берется из конфига (галочка "Гексагональная сетка" в ParametersSidebar),
+      // а не из state.showGrid (который управляет отображением линейки сетки на canvas).
+      useHexagonGrid: state.config.value.useHexagonGrid,
+      uncoveredPixelsThreshold: state.config.value.uncoveredPixelsThreshold,
+    };
+  };
+
+  // Обновляет liveStats из StepUpdate (общий для всех алгоритмов).
+  const updateLiveStatsFromStep = (update: StepUpdate): void => {
+    state.liveStats.value = {
+      method: update.method,
+      circles: update.metrics.circles,
+      square: update.metrics.square,
+      cost: update.metrics.cost,
+      uncovered: update.metrics.uncovered,
+      iter: update.iter,
+      totalIter: update.totalIter,
+      bestX: update.bestX,
+      bestY: update.bestY,
+      elapsedMs: update.elapsedMs,
+    };
+  };
+
+  // Обновляет liveStats из BuildGridResult.
+  const updateLiveStatsFromBuildGrid = (msg: BuildGridResult): void => {
+    state.liveStats.value = {
+      method: msg.method,
+      circles: msg.metrics.circles,
+      square: msg.metrics.square,
+      cost: msg.metrics.cost,
+      uncovered: msg.metrics.uncovered,
+      iter: 1,
+      totalIter: 1,
+    };
+  };
+
+  // Обновляет liveStats из ExperimentCompleteMessage.
+  const updateLiveStatsFromExperimentComplete = (
+    msg: SolverFinishMessage & { type: 'EXPERIMENT_COMPLETE' },
+  ): void => {
+    // Парсим время из строки mm:ss в мс для единообразия
+    const parseTime = (timeStr: string): number | undefined => {
+      const match = timeStr.match(/^(\d+):(\d+)$/);
+      if (!match) return undefined;
+      return (Number(match[1]) * 60 + Number(match[2])) * 1000;
+    };
+    state.liveStats.value = {
+      method: msg.method,
+      circles: msg.circles,
+      square: msg.square,
+      cost: msg.cost,
+      uncovered: msg.uncovered,
+      iter: msg.experiment,
+      totalIter: msg.totalExperiments,
+      bestX: msg.bestX,
+      bestY: msg.bestY,
+      elapsedMs: parseTime(msg.time),
+    };
+  };
 
   const completeHandler = (msg: SolverFinishMessage): void => {
     // Промежуточный результат отдельного эксперимента в серии (EXPERIMENT_COMPLETE)
@@ -67,6 +130,7 @@ export function usePlanOperations(
       ];
       state.circles.value = msg.circleCoords;
       state.statusText.value = `${msg.method}: эксперимент ${msg.experiment}/${msg.totalExperiments}`;
+      updateLiveStatsFromExperimentComplete(msg);
       return;
     }
 
@@ -76,6 +140,9 @@ export function usePlanOperations(
     const row = msg.resultRow;
     state.statusText.value = `Завершён: ${row.time}`;
     state.progress.value = 100;
+    state.isRunning.value = false;
+    // liveStats оставляем как есть (последний EXPERIMENT_COMPLETE), чтобы карточка
+    // показывала финальный результат после завершения всей серии.
   };
 
   // Алгоритмы покрытия
@@ -163,6 +230,8 @@ export function usePlanOperations(
       state.circles.value = [];
       state.progress.value = 0;
       state.statusText.value = 'Начало расчёта…';
+      state.resetLiveStats();
+      state.isRunning.value = true;
     };
 
     switch (type) {
@@ -173,6 +242,7 @@ export function usePlanOperations(
             state.progress.value = update.progress;
             state.statusText.value = `СТД: итерация ${update.iter}/${update.totalIter}`;
             state.circles.value = update.circles;
+            updateLiveStatsFromStep(update);
           },
           completeHandler,
           undefined,
@@ -196,6 +266,7 @@ export function usePlanOperations(
             state.progress.value = update.progress;
             state.statusText.value = `МРЧ (${params.solveMethod}): итерация ${update.iter}/${update.totalIter}`;
             state.circles.value = update.circles;
+            updateLiveStatsFromStep(update);
           },
           completeHandler,
           undefined,
@@ -216,6 +287,7 @@ export function usePlanOperations(
             state.progress.value = update.progress;
             state.statusText.value = `ВАП: итерация ${update.iter}/${update.totalIter}`;
             state.circles.value = update.circles;
+            updateLiveStatsFromStep(update);
           },
           completeHandler,
           undefined,
@@ -234,6 +306,7 @@ export function usePlanOperations(
             state.progress.value = update.progress;
             state.statusText.value = `ИО: итерация ${update.iter}`;
             state.circles.value = update.circles;
+            updateLiveStatsFromStep(update);
           },
           completeHandler,
           undefined,
@@ -251,6 +324,9 @@ export function usePlanOperations(
       return;
     }
 
+    state.resetLiveStats();
+    state.isRunning.value = true;
+
     startSolver(
       { type: 'BUILD_GRID', params: buildParams() },
       () => {},
@@ -259,6 +335,8 @@ export function usePlanOperations(
         state.progress.value = 100;
         state.statusText.value = `Сетка построена: ${msg.metrics.circles} кругов, непокрыто пикселей: ${msg.metrics.uncovered}`;
         state.circles.value = msg.circles;
+        state.isRunning.value = false;
+        updateLiveStatsFromBuildGrid(msg);
       },
     );
   };

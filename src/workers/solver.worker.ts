@@ -42,6 +42,11 @@ type StepUpdate = {
   progress: number; // 0..100
   circles: { x: number; y: number; rad: number; cost: number }[];
   metrics: { circles: number; square: number; cost: number; uncovered: number };
+  // Промежуточные значения лучших координат и затраченного времени (как в WPF).
+  // Обновляются на каждой итерации алгоритма для живого отображения в карточке «Результаты».
+  bestX?: number;
+  bestY?: number;
+  elapsedMs?: number;
 };
 
 type CompleteMessage = {
@@ -193,6 +198,7 @@ self.onmessage = (e: MessageEvent<SolverRequest>) => {
 
           // STEP_UPDATE на каждом эксперименте
           const progress = Math.trunc(((exp + 1) / experiments) * 100);
+          const elapsedMs = performance.now() - startTime;
           self.postMessage({
             type: 'STEP_UPDATE',
             method: solveMethod,
@@ -206,6 +212,9 @@ self.onmessage = (e: MessageEvent<SolverRequest>) => {
               cost: grid.cost,
               uncovered: grid.countUncoveredPixels(),
             },
+            bestX: grid.x0,
+            bestY: grid.y0,
+            elapsedMs,
           } as StepUpdate);
         }
         resultGrid = bestGrid!;
@@ -224,6 +233,7 @@ self.onmessage = (e: MessageEvent<SolverRequest>) => {
           const expStart = performance.now();
           const global = solvePso(params, (iter, numIter, globalGrid) => {
             const progress = Math.trunc((iter / numIter) * 100);
+            const elapsedMs = performance.now() - expStart;
             self.postMessage({
               type: 'STEP_UPDATE',
               method: solveMethod,
@@ -239,6 +249,9 @@ self.onmessage = (e: MessageEvent<SolverRequest>) => {
                     uncovered: globalGrid.countUncoveredPixels(),
                   }
                 : { circles: 0, square: 0, cost: 0, uncovered: 0 },
+              bestX: globalGrid?.x0,
+              bestY: globalGrid?.y0,
+              elapsedMs,
             } as StepUpdate);
           });
           global.circleCount();
@@ -299,6 +312,7 @@ self.onmessage = (e: MessageEvent<SolverRequest>) => {
           const expStart = performance.now();
           const global = solveCsa(params, (iter, numIter, globalGrid) => {
             const progress = Math.trunc((iter / numIter) * 100);
+            const elapsedMs = performance.now() - expStart;
             self.postMessage({
               type: 'STEP_UPDATE',
               method: solveMethod,
@@ -314,6 +328,9 @@ self.onmessage = (e: MessageEvent<SolverRequest>) => {
                     uncovered: globalGrid.countUncoveredPixels(),
                   }
                 : { circles: 0, square: 0, cost: 0, uncovered: 0 },
+              bestX: globalGrid?.x0,
+              bestY: globalGrid?.y0,
+              elapsedMs,
             } as StepUpdate);
           });
           global.circleCount();
@@ -378,6 +395,7 @@ self.onmessage = (e: MessageEvent<SolverRequest>) => {
             const progress = Math.trunc(
               ((startTemperature - temperature) / startTemperature) * 100,
             );
+            const elapsedMs = performance.now() - expStart;
             self.postMessage({
               type: 'STEP_UPDATE',
               method: solveMethod,
@@ -393,6 +411,9 @@ self.onmessage = (e: MessageEvent<SolverRequest>) => {
                     uncovered: globalGrid.countUncoveredPixels(),
                   }
                 : { circles: 0, square: 0, cost: 0, uncovered: 0 },
+              bestX: globalGrid?.x0,
+              bestY: globalGrid?.y0,
+              elapsedMs,
             } as StepUpdate);
           });
           annealed.circleCount();

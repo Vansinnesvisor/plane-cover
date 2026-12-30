@@ -215,7 +215,8 @@ describe('usePlanOperations — успешный запуск и обработ�
     expect(request.type).toBe('RUN_STD');
     expect(request.experiments).toBe(defaultSimulationConfig.experimentsCount);
     expect(request.params.width).toBe(defaultSimulationConfig.canvasWidth);
-    expect(request.params.settingsList).toBe(defaultSimulationConfig.settingsList);
+    // settingsList теперь отсортированная копия — проверяем глубокое равенство содержимого
+    expect(request.params.settingsList).toStrictEqual(defaultSimulationConfig.settingsList);
     expect(typeof onStep).toBe('function');
     expect(typeof onComplete).toBe('function');
     expect(typeof onStart).toBe('function');
