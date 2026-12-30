@@ -99,7 +99,7 @@ export function solvePso(
   const swarm: Particle[] = [];
   const rand = randomDouble;
   let iter = 0;
-  const vmax = maxRad / 2;
+  const vmax = Math.trunc(maxRad / 2);
   const cmax = c1 + c2;
   const xi = 2 / Math.abs(2 - cmax - Math.sqrt(cmax * cmax - 4 * cmax));
   let fsumx = 0;

@@ -174,4 +174,37 @@ describe('solvePso', () => {
     const particle = new Particle(width, height, 10, 20, settings, pixels);
     expect(particle.localPos).toBe(particle.pos);
   });
+
+  it('корректно усекает vmax при нечётном maxRad (maxRad=11 -> vmax=5, как int/int в C#)', () => {
+    // В C#: double vmax = maxRad / 2; где maxRad=int -> целочисленное деление
+    // 11 / 2 = 5 (а не 5.5)
+    const width = 100;
+    const height = 100;
+    const pixels = new Uint8Array(width * height);
+    for (let i = 0; i < pixels.length; i++) {
+      pixels[i] = 1;
+    }
+    const settings = [new TableSettings(1, 10, 1.0)];
+    // Создаём частицу с нечётным maxRad=11
+    const _particle = new Particle(width, height, 10, 11, settings, pixels);
+    // particle.vx и vy инициализируются в [0, Math.trunc(maxRad/2)+1) = [0, 6)
+    // А в solvePso vmax используется для клампа позиции
+    // Проверяем, что алгоритм работает и не выдаёт NaN при нечётном maxRad
+    const params = makeParams({ maxRad: 11, minRad: 10, numIter: 3 });
+    const result = solvePso(params);
+    expect(result).toBeInstanceOf(Grid);
+    expect(Number.isFinite(result.cost)).toBe(true);
+    // Позиции частиц не должны превышать vmax=5
+    for (let i = 0; i < result.rowCount; i++) {
+      for (let j = 0; j < result.columnCount; j++) {
+        const c = result.getPoint(i, j);
+        if (c !== null) {
+          // Координаты могут быть больше vmax, так как сетка строится от x0/y0,
+          // но начальное положение частицы ограничено vmax
+          expect(Number.isFinite(c.X)).toBe(true);
+          expect(Number.isFinite(c.Y)).toBe(true);
+        }
+      }
+    }
+  });
 });

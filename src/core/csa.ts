@@ -94,7 +94,7 @@ export function solveCsa(
   const rand = randomDouble;
   let iter = 0;
   let trackedCrow = 0;
-  const vmax = maxRad / 2;
+  const vmax = Math.trunc(maxRad / 2);
 
   // Инициализация стаи
   for (let i = 0; i < numCrows; i++) {

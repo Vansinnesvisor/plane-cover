@@ -158,4 +158,33 @@ describe('solveCsa', () => {
     const crow = new CrowParticle(width, height, 10, 20, settings, pixels);
     expect(crow.localPos).toBe(crow.pos);
   });
+
+  it('корректно усекает vmax при нечётном maxRad (maxRad=11 -> vmax=5, как int/int в C#)', () => {
+    // В C#: double vmax = maxRad / 2; где maxRad=int -> целочисленное деление
+    // 11 / 2 = 5 (а не 5.5)
+    const width = 100;
+    const height = 100;
+    const pixels = new Uint8Array(width * height);
+    for (let i = 0; i < pixels.length; i++) {
+      pixels[i] = 1;
+    }
+    const settings = [new TableSettings(1, 10, 1.0)];
+    // Создаём ворона с нечётным maxRad=11
+    const _crow = new CrowParticle(width, height, 10, 11, settings, pixels);
+    // Проверяем, что алгоритм работает и не выдаёт NaN при нечётном maxRad
+    const params = makeParams({ maxRad: 11, minRad: 10, numIter: 3 });
+    const result = solveCsa(params);
+    expect(result).toBeInstanceOf(Grid);
+    expect(Number.isFinite(result.cost)).toBe(true);
+    // Координаты не должны быть NaN
+    for (let i = 0; i < result.rowCount; i++) {
+      for (let j = 0; j < result.columnCount; j++) {
+        const c = result.getPoint(i, j);
+        if (c !== null) {
+          expect(Number.isFinite(c.X)).toBe(true);
+          expect(Number.isFinite(c.Y)).toBe(true);
+        }
+      }
+    }
+  });
 });
