@@ -14,7 +14,7 @@
 export class SeededRandom {
   private seed: number;
 
-  // Константы LCG (как в glibc / muitos簡単ных реализациях)
+   // Константы LCG (как в glibc / многих простых реализациях)
   private static readonly A = 1103515245;
   private static readonly C = 12345;
   private static readonly M = 2147483648; // 2^31
