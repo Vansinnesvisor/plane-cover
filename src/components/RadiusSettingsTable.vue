@@ -51,15 +51,25 @@ const props = defineProps<{
 
 const emit = defineEmits(['add-row', 'clear-settings', 'save-settings', 'update-settings']);
 
-const parseNum = (value: string, def: number): number => {
+const parseNum = (value: string, fallback: number): number => {
   const cleaned = value.replace(',', '.').trim();
-  const parsed = parseFloat(cleaned);
-  return isNaN(parsed) ? def : parsed;
+  if (cleaned === '') return fallback;
+  const parsed = Number(cleaned);
+  return Number.isNaN(parsed) ? fallback : parsed;
+};
+
+const parseRadius = (value: string, fallback: number): number => {
+  const cleaned = value.trim();
+  if (!/^[+-]?\d+$/.test(cleaned)) return fallback;
+  const parsed = Number(cleaned);
+  return Number.isInteger(parsed) && parsed >= -2147483648 && parsed <= 2147483647
+    ? parsed
+    : fallback;
 };
 
 const editRadius = (index: number, event: Event): void => {
   const input = event.target as HTMLInputElement;
-  const value = parseNum(input.value, 0);
+  const value = parseRadius(input.value, props.settings[index].Radius);
   const updated = [...props.settings];
   updated[index] = new TableSettings(updated[index].Number, value, updated[index].Cost);
   emit('update-settings', updated);
@@ -67,7 +77,7 @@ const editRadius = (index: number, event: Event): void => {
 
 const editCost = (index: number, event: Event): void => {
   const input = event.target as HTMLInputElement;
-  const value = parseNum(input.value, 0);
+  const value = parseNum(input.value, props.settings[index].Cost);
   const updated = [...props.settings];
   updated[index] = new TableSettings(updated[index].Number, updated[index].Radius, value);
   emit('update-settings', updated);

@@ -244,6 +244,22 @@ const psoMethods = computed(() => [
   { label: 'Полноинформированный', value: 'МРЧ 6' },
 ]);
 
+const parseIntegerInput = (raw: string, fallback: number): number => {
+  const cleaned = raw.replace(',', '.').trim();
+  if (!/^[+-]?\d+$/.test(cleaned)) return fallback;
+  const parsed = Number(cleaned);
+  return Number.isInteger(parsed) && parsed >= -2147483648 && parsed <= 2147483647
+    ? parsed
+    : fallback;
+};
+
+const parseDecimalInput = (raw: string, fallback: number): number => {
+  const cleaned = raw.replace(',', '.').trim();
+  if (cleaned === '') return fallback;
+  const parsed = Number(cleaned);
+  return Number.isNaN(parsed) ? fallback : parsed;
+};
+
 const updateConfig = (key: keyof SimulationConfig, event: Event): void => {
   const input = event.target as HTMLInputElement;
   let value: string | number | boolean = input.value;
@@ -266,13 +282,9 @@ const updateConfig = (key: keyof SimulationConfig, event: Event): void => {
     key === 'swarmSize' ||
     key === 'crowSize'
   ) {
-    const cleaned = value.toString().replace(',', '.').trim();
-    const parsed = parseInt(cleaned, 10);
-    value = isNaN(parsed) ? currentValue : parsed;
+    value = parseIntegerInput(value.toString(), Number(currentValue));
   } else {
-    const cleaned = value.toString().replace(',', '.').trim();
-    const parsed = parseFloat(cleaned);
-    value = isNaN(parsed) ? currentValue : parsed;
+    value = parseDecimalInput(value.toString(), Number(currentValue));
   }
 
   emit('update:config', { ...props.config, [key]: value } as SimulationConfig);

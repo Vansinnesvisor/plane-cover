@@ -12,9 +12,24 @@ import { describe, it, expect } from 'vitest';
 import { useSimulationState } from '../useSimulationState';
 import { TableSettings } from '../../types/table-settings';
 import { TableResults } from '../../types/table-settings';
+import { defaultSimulationConfig } from '../../types/simulation-config';
+
+describe('Значения конфигурации по умолчанию', () => {
+  it('совпадает с дефолтом поля максимального радиуса из MainWindow.xaml', () => {
+    expect(defaultSimulationConfig.maxCircleRadius).toBe(60);
+  });
+});
 
 describe('useSimulationState — таблица настроек радиусов', () => {
-  it('add() добавляет строку с последовательным номером и радиусом из конфига', () => {
+  it('создаёт независимую копию стандартного пресета для каждого состояния', () => {
+    const first = useSimulationState();
+    const second = useSimulationState();
+
+    expect(first.config.value.settingsList).not.toBe(second.config.value.settingsList);
+    expect(first.config.value.settingsList).toStrictEqual(second.config.value.settingsList);
+  });
+
+  it('add() добавляет строку с последовательным номером, радиусом 30 и стоимостью 1000', () => {
     const state = useSimulationState();
 
     const before = state.radiusSettings.list.length;
@@ -24,7 +39,7 @@ describe('useSimulationState — таблица настроек радиусо�
     expect(after.length).toBe(before + 1);
     const last = after[after.length - 1];
     expect(last.Number).toBe(before + 1);
-    expect(last.Radius).toBe(state.config.value.maxCircleRadius);
+    expect(last.Radius).toBe(30);
     expect(last.Cost).toBe(1000);
   });
 

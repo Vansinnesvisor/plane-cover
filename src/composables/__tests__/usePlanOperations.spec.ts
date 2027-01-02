@@ -15,7 +15,7 @@ import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
 import { useSimulationState } from '../useSimulationState';
 import { usePlanOperations } from '../usePlanOperations';
 import { defaultSimulationConfig } from '../../types/simulation-config';
-import { TableResults } from '../../types/table-settings';
+import { TableResults, TableSettings } from '../../types/table-settings';
 import type { CompleteMessage } from '../useSolverWorker';
 import type { ExperimentCompleteMessage } from '../useSolverWorker';
 
@@ -203,6 +203,24 @@ describe('usePlanOperations — валидация перед запуском',
 });
 
 describe('usePlanOperations — успешный запуск и обработка COMPLETE', () => {
+  it('сортирует сам список RadiusSettings и вычисляет границы min/max по радиусу', () => {
+    const state = makeState({
+      settingsList: [new TableSettings(1, 70, 7000), new TableSettings(2, 10, 1000)],
+    });
+    state.pixels.value = validPixels();
+    const ops = usePlanOperations(state);
+
+    ops.runStdAlgorithm();
+
+    const [request] = startSolver.mock.calls[0];
+    expect(request.params.settingsList.map((setting: TableSettings) => setting.Radius)).toEqual([
+      10, 70,
+    ]);
+    expect(state.config.value.settingsList.map((setting) => setting.Radius)).toEqual([10, 70]);
+    expect(request.params.minRad).toBe(10);
+    expect(request.params.maxRad).toBe(70);
+  });
+
   it('запуск СТД передаёт RUN_STD запрос с параметрами и колбэками', () => {
     const state = makeState();
     state.pixels.value = validPixels();
@@ -215,8 +233,9 @@ describe('usePlanOperations — успешный запуск и обработ�
     expect(request.type).toBe('RUN_STD');
     expect(request.experiments).toBe(defaultSimulationConfig.experimentsCount);
     expect(request.params.width).toBe(defaultSimulationConfig.canvasWidth);
-    // settingsList теперь отсортированная копия — проверяем глубокое равенство содержимого
+    // C# сортирует settingsList перед алгоритмом; TS передаёт и сохраняет тот же порядок.
     expect(request.params.settingsList).toStrictEqual(defaultSimulationConfig.settingsList);
+    expect(state.config.value.settingsList).toStrictEqual(defaultSimulationConfig.settingsList);
     expect(typeof onStep).toBe('function');
     expect(typeof onComplete).toBe('function');
     expect(typeof onStart).toBe('function');

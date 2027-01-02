@@ -39,6 +39,8 @@ export function usePlanOperations(
     // и берёт minRad/maxRad из первого/последнего элемента.
     // В TS мы повторяем эту логику, игнорируя отдельные поля minCircleRadius/maxCircleRadius.
     const sortedSettings = [...state.config.value.settingsList].sort((a, b) => a.Radius - b.Radius);
+    // В C# перед запуском каждого метода сортируется сам settingsList, а не только копия.
+    state.radiusSettings.update(sortedSettings);
     const minRad = sortedSettings[0]?.Radius ?? state.config.value.minCircleRadius;
     const maxRad =
       sortedSettings[sortedSettings.length - 1]?.Radius ?? state.config.value.maxCircleRadius;
@@ -480,9 +482,14 @@ export function usePlanOperations(
   ): void => {
     const input = event.target as HTMLInputElement;
     const cleaned = input.value.replace(',', '.').trim();
-    const parsed = parseFloat(cleaned);
     const currentValue = (state.config.value as unknown as Record<string, number>)[key];
-    const value = isNaN(parsed) ? currentValue : parsed;
+    const parsed = Number(cleaned);
+    const isThreshold = key === 'uncoveredPixelsThreshold';
+    const valid =
+      cleaned !== '' &&
+      !Number.isNaN(parsed) &&
+      (!isThreshold || (Number.isInteger(parsed) && parsed >= -2147483648 && parsed <= 2147483647));
+    const value = valid ? parsed : currentValue;
     state.config.value = { ...state.config.value, [key]: value } as SimulationConfig;
   };
 

@@ -46,7 +46,7 @@ export const defaultSimulationConfig: SimulationConfig = {
   canvasHeight: 600,
   obstaclesCount: 1,
   minCircleRadius: 10,
-  maxCircleRadius: 70,
+  maxCircleRadius: 60,
   initPointX: 0,
   initPointY: 0,
   experimentsCount: 1,

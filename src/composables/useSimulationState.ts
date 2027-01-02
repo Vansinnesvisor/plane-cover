@@ -42,6 +42,9 @@ export interface LiveStats {
 export function useSimulationState() {
   const config: Ref<SimulationConfig> = shallowRef<SimulationConfig>({
     ...defaultSimulationConfig,
+    settingsList: defaultSimulationConfig.settingsList.map(
+      (setting) => new TableSettings(setting.Number, setting.Radius, setting.Cost),
+    ),
   });
 
   const resultsHistory = shallowRef<TableResults[]>([]);
@@ -71,10 +74,7 @@ export function useSimulationState() {
       const list = config.value.settingsList;
       config.value = {
         ...config.value,
-        settingsList: [
-          ...list,
-          new TableSettings(list.length + 1, config.value.maxCircleRadius, 1000),
-        ],
+        settingsList: [...list, new TableSettings(list.length + 1, 30, 1000)],
       };
     },
     clear: (): void => {
