@@ -37,11 +37,15 @@ onMounted(() => {
   initCanvas();
 });
 
-// Реактивное обновление пикселей
+// Единый watcher на размеры и пиксели: сначала обновляем размеры холста (resize),
+// и только потом присваиваем пиксели (setPixels), чтобы drawFrame сравнивал
+// pixels.length с актуальными w * h. Это важно при загрузке растрового файла,
+// когда config.width/height и pixels обновляются последовательно.
 watch(
-  () => props.pixels,
-  (newPixels) => {
-    setPixels(newPixels);
+  [() => props.width, () => props.height, () => props.pixels],
+  ([width, height, pixels]) => {
+    resize(width, height);
+    setPixels(pixels);
   },
   { deep: false },
 );
@@ -71,37 +75,4 @@ watch(
     setShowGrid(val);
   },
 );
-
-// Перерисовка при изменении размеров
-watch(
-  () => props.width + ',' + props.height,
-  () => {
-    resize(props.width, props.height);
-  },
-);
 </script>
-
-<style scoped>
-.canvas-wrapper {
-  width: 100%;
-  height: 100%;
-  min-width: 0;
-  min-height: 0;
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  overflow: hidden;
-  padding: 8px;
-  box-sizing: border-box;
-  background: #595656;
-}
-
-.plan-canvas {
-  background: transparent;
-  display: block;
-  width: auto;
-  height: auto;
-  max-width: 100%;
-  max-height: 100%;
-}
-</style>

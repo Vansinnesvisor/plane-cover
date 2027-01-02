@@ -1,0 +1,52 @@
+// Базовые стили приложения — светлая тема
+$bg: #f0f2f5;
+$panel-bg: #ffffff;
+$border: #cbd5e1;
+$text: #111827;
+$text-muted: #6b7280;
+$btn-bg: #ffffff;
+$btn-border: #cbd5e1;
+$btn-hover: #f1f5f9;
+$btn-hover-border: #94a3b8;
+$toolbar-bg: #ffffff;
+$status-bg: #f8fafc;
+$canvas-bg: #595656;
+$progress-fill: #71a6fb;
+$sans: system-ui, "Segoe UI", Roboto, sans-serif;
+
+// Дополнительные переменные для общих стилей компонентов
+$block-bg: #d0e1ff;
+$panel-bg-app: #bacaff;
+$app-bg: #397a9c;
+$menu-bg: #f0f0f0;
+$dropdown-bg: #f2f2f2;
+$table-header-bg: #f8fafc;
+$table-border: #dee9ec;
+
+* {
+	box-sizing: border-box;
+}
+
+body {
+	margin: 0;
+	font-family: $sans;
+	background: $bg;
+	color: $text;
+	font-size: 13px;
+}
+
+input,
+select {
+	background: #ffffff;
+	color: #111827;
+	border: 1px solid $btn-border;
+	border-radius: 4px;
+	padding: 4px 8px;
+	font-size: 13px;
+	font-family: inherit;
+
+	&:focus {
+		outline: none;
+		border-color: #3b82f6;
+	}
+}
