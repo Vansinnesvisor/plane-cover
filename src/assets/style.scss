@@ -12,7 +12,7 @@ $toolbar-bg: #ffffff;
 $status-bg: #f8fafc;
 $canvas-bg: #595656;
 $progress-fill: #85a8ff;
-$sans: Roboto, "Segoe UI", sans-serif;
+$sans: Roboto, 'Segoe UI', sans-serif;
 
 // Дополнительные переменные для общих стилей компонентов
 $block-bg: #d0e1ff;
@@ -24,49 +24,49 @@ $table-header-bg: #f8fafc;
 $table-border: #99a7b8;
 
 * {
-	box-sizing: border-box;
+  box-sizing: border-box;
 }
 
 body {
-	margin: 0;
-	font-family: $sans;
-	background: $bg;
-	color: $text;
-	font-size: 13px;
+  margin: 0;
+  font-family: $sans;
+  background: $bg;
+  color: $text;
+  font-size: 13px;
 }
 
 input,
 select {
-	background: #ffffff;
-	color: #111827;
-	border: 1px solid $btn-border;
-	border-radius: 4px;
-	padding: 4px 8px;
-	font-size: 13px;
-	font-family: inherit;
+  background: #ffffff;
+  color: #111827;
+  border: 1px solid $btn-border;
+  border-radius: 4px;
+  padding: 4px 8px;
+  font-size: 13px;
+  font-family: inherit;
 
-	&:focus {
-		outline: none;
-		border-color: #3b82f6;
-	}
+  &:focus {
+    outline: none;
+    border-color: #3b82f6;
+  }
 }
 
 // Кастомный скроллбар для всего приложения
 ::-webkit-scrollbar {
-	width: 4px;
-	height: 4px;
+  width: 4px;
+  height: 4px;
 }
 
 ::-webkit-scrollbar-track {
-	background: $bg;
+  background: $bg;
 }
 
 ::-webkit-scrollbar-thumb {
-	background: $text-muted;
-	background-clip: padding-box;
+  background: $text-muted;
+  background-clip: padding-box;
 }
 
 ::-webkit-scrollbar-thumb:hover {
-	background: $btn-hover-border;
-	background-clip: padding-box;
+  background: $btn-hover-border;
+  background-clip: padding-box;
 }

@@ -17,8 +17,8 @@
       @toggle-settings="state.showSettingsTable.value = $event"
     />
 
-    <div class="content">
-      <!-- Колонка 1: Параметры (245px) — Общие, ПСО, ВАП, ИО -->
+    <div class="content" :class="{ 'content--no-column4': !column4Visible }">
+      <!-- Колонка 1: Параметры (250px) — Общие, ПСО, ВАП, ИО -->
       <ParametersSidebar
         :config="state.config.value"
         :is-running="state.isRunning.value"
@@ -84,7 +84,7 @@
         />
       </div>
 
-      <!-- Колонка 4: Таблицы Результаты + Настройки (340px, скрывается если обе галочки выключены) -->
+      <!-- Колонка 4: Таблицы Результаты + Настройки (скрывается, если обе галочки выключены) -->
       <div v-if="state.showResultsTable.value || state.showSettingsTable.value" class="panel right">
         <ResultsHistoryTable
           v-if="state.showResultsTable.value"
@@ -106,6 +106,7 @@
 </template>
 
 <script setup lang="ts">
+import { computed } from 'vue';
 import { useSimulationState } from './composables/useSimulationState';
 import { usePlanOperations } from './composables/usePlanOperations';
 
@@ -120,4 +121,10 @@ import AppStatusBar from './components/AppStatusBar.vue';
 
 const state = useSimulationState();
 const ops = usePlanOperations(state);
+
+// Колонка 4 (таблицы результатов и настроек) видна, если включена хотя бы одна галочка в меню Вид.
+// Когда обе скрыты, колонка 3 с канвасом должна растянуться на освободившееся место.
+const column4Visible = computed(
+  () => state.showResultsTable.value || state.showSettingsTable.value,
+);
 </script>
