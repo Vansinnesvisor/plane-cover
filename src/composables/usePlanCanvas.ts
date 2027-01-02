@@ -48,7 +48,13 @@ export function usePlanCanvas(
   canvasRef: Ref<HTMLCanvasElement | null>,
   options: UsePlanCanvasOptions,
 ) {
-  const { width: baseWidth, height: baseHeight, showGrid: showGridOpt = false } = options;
+  // Ширина/высота области в логических координатах. Обновляются в resize(),
+  // чтобы drawFrame всегда использовал актуальные размеры при проверке
+  // pixels.length === w * h (иначе растровая маска не отрисуется после
+  // загрузки изображения нестандартного размера).
+  let baseWidth = options.width;
+  let baseHeight = options.height;
+  const showGridOpt = options.showGrid ?? false;
 
   const dpr = ref(window.devicePixelRatio || 1);
   let ctx: CanvasRenderingContext2D | null = null;
@@ -112,24 +118,32 @@ export function usePlanCanvas(
         ctx.stroke();
       }
     } else if (pixels) {
-      ctx.fillStyle = OBSTACLE_COLOR;
-      // Рисуем по блокам для ускорения: собираем прямоугольники подряд идущих чёрных пикселей
-      let rowStart = -1;
-      for (let y = 0; y < h; y++) {
-        rowStart = -1;
-        for (let x = 0; x < w; x++) {
-          const idx = y * w + x;
-          if (pixels[idx] === 0) {
-            if (rowStart === -1) rowStart = x;
-          } else {
-            if (rowStart !== -1) {
-              ctx.fillRect(rowStart, y, x - rowStart, 1);
-              rowStart = -1;
-            }
-          }
+      // Пиксельная маска растрового плана: 1 = разрешено (прозрачно), всё остальное (pixels[i] !== 1) = препятствие (чёрное).
+      // Единое условие соотносится с insideWhitePixels в types/circle.ts: белая область — строго pixels[idx] === 1.
+      // Размер ImageData должен строго совпадать с длиной буфера, иначе индекс y * w + x
+      // выйдет за границы и изображение исказится.
+      if (pixels.length === w * h) {
+        const imageData = ctx.createImageData(w, h);
+        const data = imageData.data;
+        for (let i = 0; i < pixels.length; i++) {
+          const isObstacle = pixels[i] !== 1;
+          data[i * 4] = 0; // R
+          data[i * 4 + 1] = 0; // G
+          data[i * 4 + 2] = 0; // B
+          data[i * 4 + 3] = isObstacle ? 255 : 0; // A — непрозрачный чёрный для препятствий
         }
-        if (rowStart !== -1) {
-          ctx.fillRect(rowStart, y, w - rowStart, 1);
+        // putImageData игнорирует ctx.setTransform, поэтому рисуем через
+        // промежуточный канвас, а затем drawImage — так масштабирование
+        // devicePixelRatio применяется корректно.
+        const tempCanvas = document.createElement('canvas');
+        tempCanvas.width = w;
+        tempCanvas.height = h;
+        const tempCtx = tempCanvas.getContext('2d');
+        if (tempCtx) {
+          tempCtx.putImageData(imageData, 0, 0);
+          // Отключаем сглаживание, чтобы растровая маска оставалась чёткой без размытия краёв.
+          ctx.imageSmoothingEnabled = false;
+          ctx.drawImage(tempCanvas, 0, 0, w, h);
         }
       }
     }
@@ -204,7 +218,9 @@ export function usePlanCanvas(
    */
   const setObstacles = (polygons: ObstaclePolygon[] | null, useVector: boolean): void => {
     obstacles = polygons;
-    useVectorObstacles = useVector;
+    // При null-полигонах (загрузка растрового файла) явно переключаемся на
+    // растровую маску, иначе drawFrame может оставить старый флаг и не нарисовать пиксели.
+    useVectorObstacles = useVector && polygons !== null && polygons.length > 0;
     scheduleRedraw();
   };
 
@@ -245,6 +261,8 @@ export function usePlanCanvas(
     if (!canvas) return;
 
     const dprVal = dpr.value;
+    baseWidth = newWidth;
+    baseHeight = newHeight;
     canvas.width = newWidth * dprVal;
     canvas.height = newHeight * dprVal;
     canvas.style.aspectRatio = `${newWidth} / ${newHeight}`;

@@ -392,16 +392,26 @@ export function usePlanOperations(
     if (!file.type.startsWith('image/') && !file.name.match(/\.(png|bmp)$/i)) return;
     parseImageFile(file)
       .then((parsed) => {
+        // Сначала обновляем размеры области до реальных размеров изображения,
+        // иначе рендер на canvas будет читать строки с неверным stride и сдвинет
+        // изображение горизонтальными полосами.
         state.config.value = {
           ...state.config.value,
           canvasWidth: parsed.width,
           canvasHeight: parsed.height,
         };
-        state.pixels.value = parsed.pixels;
+        // Сбрасываем старые векторные препятствия и круги до присвоения пикселей.
         state.obstaclePolygons.value = null;
         state.circles.value = [];
+        state.pixels.value = parsed.pixels;
         state.statusText.value = `Изображение загружено: ${parsed.width}x${parsed.height}`;
         state.progress.value = 0;
+        console.log('[OpenFile]', {
+          width: parsed.width,
+          height: parsed.height,
+          total: parsed.pixels.length,
+          whiteCount: parsed.pixels.filter((v) => v === 1).length,
+        });
       })
       .catch((err) => {
         alert(`Ошибка загрузки изображения: ${err instanceof Error ? err.message : err}`);
@@ -473,7 +483,18 @@ export function usePlanOperations(
   // Конфигурация
 
   const updateConfigFromSidebar = (val: SimulationConfig): void => {
+    const prevWidth = state.config.value.canvasWidth;
+    const prevHeight = state.config.value.canvasHeight;
     state.config.value = val;
+    // При изменении размеров области очищаем старое состояние:
+    // пиксели, полигоны и круги — чтобы не оставалось устаревшего рендера.
+    if (val.canvasWidth !== prevWidth || val.canvasHeight !== prevHeight) {
+      state.pixels.value = null;
+      state.obstaclePolygons.value = null;
+      state.circles.value = [];
+      state.statusText.value = `Размеры области изменены: ${val.canvasWidth}x${val.canvasHeight}`;
+      state.progress.value = 0;
+    }
   };
 
   const updateCoeffConfig = (

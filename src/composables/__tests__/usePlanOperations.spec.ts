@@ -46,6 +46,18 @@ vi.mock('../useSolverWorker', () => ({
 }));
 
 // ---------------------------------------------------------------------------
+// Мок парсинка изображений (FileReader/Image/OffscreenCanvas не нужны в тесте)
+// ---------------------------------------------------------------------------
+
+const mockParseImageFile = vi.hoisted(() => vi.fn());
+
+vi.mock('../../utils/fileHandlers', () => ({
+  parseImageFile: mockParseImageFile,
+  exportResultsToCsv: vi.fn(),
+  exportSettingsToCsv: vi.fn(),
+}));
+
+// ---------------------------------------------------------------------------
 // Тесты
 // ---------------------------------------------------------------------------
 
@@ -531,5 +543,37 @@ describe('usePlanOperations — регрессия: последовательн
     mockIsRunning.value = false;
     ops.runStdAlgorithm();
     expectNonEmptyPixels(2, 409, 603);
+  });
+});
+
+describe('usePlanOperations — handleOpenFile (регрессия искажения растрового плана)', () => {
+  it('при загрузке изображения нестандартного размера обновляет config и pixels', async () => {
+    const state = makeState();
+    const ops = usePlanOperations(state);
+
+    const width = 450;
+    const height = 720;
+    const pixels = new Uint8Array(width * height);
+    mockParseImageFile.mockResolvedValue({ pixels, width, height });
+
+    // handleOpenFile читает только file.type / file.name; parseImageFile замокан,
+    // поэтому достаточно простого объекта, приведённого к File (без reliance на DOM File).
+    const file = { type: 'image/png', name: 'plan.png' } as File;
+
+    ops.handleOpenFile(file);
+
+    // Даём промису от мокнувшего parseImageFile выполнить колбэк .then.
+    await Promise.resolve();
+    await Promise.resolve();
+
+    expect(mockParseImageFile).toHaveBeenCalledWith(file);
+    expect(state.config.value.canvasWidth).toBe(width);
+    expect(state.config.value.canvasHeight).toBe(height);
+    expect(state.pixels.value).toBeInstanceOf(Uint8Array);
+    expect(state.pixels.value!.length).toBe(width * height);
+
+    expect(state.obstaclePolygons.value).toBeNull();
+    expect(state.circles.value).toEqual([]);
+    expect(state.statusText.value).toContain('Изображение загружено');
   });
 });
