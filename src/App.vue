@@ -41,7 +41,7 @@
             />
           </div>
           <div class="field-row">
-            <label>Мин. непокрытых пикселей</label>
+            <label>Мин. непокрытых пикселей:</label>
             <input
               type="text"
               class="input-small"

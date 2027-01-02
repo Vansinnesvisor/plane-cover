@@ -2,36 +2,38 @@
   <div class="block table-block settings-table">
     <div class="block-title">Настройки:</div>
     <div class="table-wrap">
-      <table class="data-table">
-        <thead>
-          <tr>
-            <th>Number</th>
-            <th>Radius</th>
-            <th>Cost</th>
-          </tr>
-        </thead>
-        <tbody>
-          <tr v-for="(s, index) in settings" :key="s.Number">
-            <td>{{ s.Number }}</td>
-            <td>
-              <input
-                type="text"
-                class="input-small"
-                :value="s.Radius.toString()"
-                @input="editRadius(index, $event)"
-              />
-            </td>
-            <td>
-              <input
-                type="text"
-                class="input-small"
-                :value="s.Cost.toString()"
-                @input="editCost(index, $event)"
-              />
-            </td>
-          </tr>
-        </tbody>
-      </table>
+      <div class="table-scroll">
+        <table class="data-table">
+          <thead>
+            <tr>
+              <th>Номер</th>
+              <th>Радиус</th>
+              <th>Цена</th>
+            </tr>
+          </thead>
+          <tbody>
+            <tr v-for="(s, index) in settings" :key="s.Number">
+              <td>{{ s.Number }}</td>
+              <td>
+                <input
+                  type="text"
+                  class="input-small"
+                  :value="s.Radius.toString()"
+                  @input="editRadius(index, $event)"
+                />
+              </td>
+              <td>
+                <input
+                  type="text"
+                  class="input-small"
+                  :value="s.Cost.toString()"
+                  @input="editCost(index, $event)"
+                />
+              </td>
+            </tr>
+          </tbody>
+        </table>
+      </div>
     </div>
     <div class="table-buttons">
       <button class="btn" @click="emit('add-row')">Добавить</button>

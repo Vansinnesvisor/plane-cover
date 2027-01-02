@@ -6,11 +6,11 @@
         <table class="data-table">
           <thead>
             <tr>
-              <th>Method</th>
-              <th>Circles</th>
-              <th>Square</th>
-              <th>Cost</th>
-              <th>Time</th>
+              <th>Метод</th>
+              <th>Круги</th>
+              <th>Площадь</th>
+              <th>Цена</th>
+              <th>Время</th>
               <th>BestX</th>
               <th>BestY</th>
             </tr>
