@@ -22,7 +22,7 @@ import { generateRandomObstacles, generateMartemianovoPlan } from '../core/index
 import { TableResults, TableSettings } from '../types/table-settings';
 
 // Создаёт набор операций симуляции над переданным состоянием.
-// workerFactory — опциональная фабрика воркёра (для тестирования подменяется на мок).
+// workerFactory — опциональная фабрика воркера (для тестирования подменяется на мок).
 // По умолчанию используется useSolverWorker() с модульным синглтоном.
 export function usePlanOperations(
   state: ReturnType<typeof useSimulationState>,

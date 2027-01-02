@@ -21,7 +21,7 @@
  *
  * Тестирование:
  *   const { startSolver } = useSolverWorker(() => mockWorker);
- *   передаёт в воркёр фабрику, что позволяет подменить Worker на мок без
+ *   передаёт в воркер фабрику, что позволяет подменить Worker на мок без
  *   vi.mock модуля с суффиксом ?worker&inline.
  */
 
@@ -119,7 +119,7 @@ export function useSolverWorker(workerFactory: () => Worker = () => getWorker())
   let onCompleteCallback: ((msg: SolverFinishMessage) => void) | null = null;
   let onBuildGridCallback: ((msg: BuildGridResult) => void) | null = null;
 
-  // Ссылка на воркёр текущего composable-экземпляра.
+  // Ссылка на воркер текущего composable-экземпляра.
   let currentWorker: Worker | null = null;
 
   // Уникальный идентификатор текущего запуска.
@@ -127,7 +127,7 @@ export function useSolverWorker(workerFactory: () => Worker = () => getWorker())
 
   // Промис готовности воркера. Резолвится ИСКЛЮЧИТЕЛЬНО при получении { type: 'READY' }.
   // Нет 300 мс fallback-а: postMessage отправляется только после реального READY,
-  // чтобы сообщение не попало в неинициализированный воркёр (особенно по file://,
+  // чтобы сообщение не попало в неинициализированный воркер (особенно по file://,
   // где инициализация Blob-воркера может занять >300 мс).
   let readyPromise: Promise<void> | null = null;
 
@@ -150,7 +150,7 @@ export function useSolverWorker(workerFactory: () => Worker = () => getWorker())
 
   /**
    * Инициализирует воркера заранее (при создании composable) и ждёт сигнала READY.
-   * Резолвится только при получении { type: 'READY' } от воркера. При ошибке воркёра
+   * Резолвится только при получении { type: 'READY' } от воркера. При ошибке воркера
    * до READY промис отклоняется.
    */
   const ensureWorkerReady = (): Promise<void> => {
@@ -163,17 +163,17 @@ export function useSolverWorker(workerFactory: () => Worker = () => getWorker())
       currentWorker = worker;
 
       const handleMessage = (e: MessageEvent) => {
-          if (e.data?.type === 'READY') {
-            workerReady.value = true;
-            resolve();
-          }
+        if (e.data?.type === 'READY') {
+          workerReady.value = true;
+          resolve();
+        }
       };
 
       const handleError = () => {
         if (!workerReady.value) {
         }
         workerReady.value = true;
-        // Не отклоняем промис при ошибке воркёра на этапе инициализации —
+        // Не отклоняем промис при ошибке воркера на этапе инициализации —
         // READY может ещё прийти. Если не придёт, startSolver повесится на await,
         // что корректно: без READY мы не шлём postMessage, и isRunning не станет true.
         reject(new Error('Worker error during initialization'));
@@ -222,7 +222,7 @@ export function useSolverWorker(workerFactory: () => Worker = () => getWorker())
       if (runId !== currentRunId) return;
       isRunning.value = false;
       workerReady.value = true;
-      // Финализируем состояние UI даже при необработанной ошибке воркёра,
+      // Финализируем состояние UI даже при необработанной ошибке воркера,
       // чтобы интерфейс не завис в состоянии isRunning = true навсегда.
       if (onCompleteCallback) {
         onCompleteCallback(workerErrorMessage());
@@ -231,9 +231,9 @@ export function useSolverWorker(workerFactory: () => Worker = () => getWorker())
   };
 
   /**
-   * Освобождает ресурсы воркера. Терминирует воркёр ТОЛЬКО если
+   * Освобождает ресурсы воркера. Терминирует воркер ТОЛЬКО если
    * isRunning.value === true (реально прерываем зависший расчёт).
-   * Если расчёт не запущен — не трогаем воркёр, чтобы он остался живым
+   * Если расчёт не запущен — не трогаем воркер, чтобы он остался живым
    * для следующей сессии.
    */
   const releaseWorker = (): void => {
@@ -241,9 +241,9 @@ export function useSolverWorker(workerFactory: () => Worker = () => getWorker())
       currentWorker.terminate();
       currentWorker = null;
     }
-    // При размонтировании компонента гарантированно завершаем общий воркёр-синглтон
+    // При размонтировании компонента гарантированно завершаем общий воркер-синглтон
     // (workerInstance), чтобы следующий экземпляр useSolverWorker создал новый чистый
-    // воркёр и корректно получил сигнал READY вместо зависания на await ensureWorkerReady().
+    // воркер и корректно получил сигнал READY вместо зависания на await ensureWorkerReady().
     if (workerInstance) {
       workerInstance.terminate();
       workerInstance = null;
@@ -274,7 +274,7 @@ export function useSolverWorker(workerFactory: () => Worker = () => getWorker())
 
       const worker = currentWorker;
       if (!worker) {
-        console.error('[Solver] воркёр не инициализирован, отменяем запуск', {
+        console.error('[Solver] воркер не инициализирован, отменяем запуск', {
           type: request.type,
         });
         return;
@@ -285,7 +285,7 @@ export function useSolverWorker(workerFactory: () => Worker = () => getWorker())
 
       ensureWorkerListeners(runId, worker);
 
-      // Защитная копия буфера пикселей перед отправкой в воркёр.
+      // Защитная копия буфера пикселей перед отправкой в воркер.
       if ('params' in request) {
         const params = request.params as CoveringParams;
         if (params.pixels) {
@@ -306,7 +306,7 @@ export function useSolverWorker(workerFactory: () => Worker = () => getWorker())
       worker.postMessage(request);
     } catch (err) {
       isRunning.value = false;
-      console.error('[Solver] ошибка при отправке запроса в воркёр', { type: request.type, err });
+      console.error('[Solver] ошибка при отправке запроса в воркер', { type: request.type, err });
       if (onCompleteCallback) {
         onCompleteCallback(workerErrorMessage());
       }
@@ -314,8 +314,8 @@ export function useSolverWorker(workerFactory: () => Worker = () => getWorker())
   };
 
   const stopSolver = (): void => {
-    // Терминируем воркёр только если реально идёт расчёт.
-    // Если isRunning === false — не трогаем воркёр, пусть остаётся живым для повторного использования.
+    // Терминируем воркер только если реально идёт расчёт.
+    // Если isRunning === false — не трогаем воркер, пусть остаётся живым для повторного использования.
     if (!isRunning.value) {
       return;
     }
@@ -328,7 +328,7 @@ export function useSolverWorker(workerFactory: () => Worker = () => getWorker())
       }
       currentWorker.terminate();
       currentWorker = null;
-      // Обнуляем singletон, чтобы следующий getWorker() создал новый воркёр.
+      // Обнуляем singletон, чтобы следующий getWorker() создал новый воркер.
       workerInstance = null;
     }
     releaseWorker();

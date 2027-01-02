@@ -119,7 +119,7 @@ wdyn = wmin + t * t * (wmax - wmin);
 - Добавить в `src/components/SimulationActions.vue` кнопку «Остановить» (`:disabled="!isRunning"`), вызывающую `stopSolver()` через `usePlanOperations` / `App.vue`.
 - В `useSolverWorker.ts` `stopSolver()`: вместо мгновенного `terminate()` — сначала послать `{ type: 'STOP' }`, подождать acknowledge (или небольшой таймаут), и только затем `terminate()`. Но так как `worker.terminate()` убивает поток мгновенно, единственный способ сохранить лучший промежуточный результат — собирать его в основном потоке из `STEP_UPDATE` (последнее полученное сообщение) и при остановке записывать его в `resultsHistory` вручную, без ожидания `COMPLETE` от воркера.
 - В `usePlanOperations.ts` `completeHandler` и обработчики `STEP_UPDATE` — при получении сигнала остановки сохранить последний известный `state.circles.value` и метрики как строку результата.
-- **Подводный камень:** `releaseWorker()` (строки 216–223) вызывает `currentWorker.terminate()` только если `isRunning.value === true`, но `stopSolver()` (строки 290–297) всегда вызывает `terminate()` независимо от флага. После остановки `workerInstance = null`, следующий запуск создаст новый воркёр.
+- **Подводный камень:** `releaseWorker()` (строки 216–223) вызывает `currentWorker.terminate()` только если `isRunning.value === true`, но `stopSolver()` (строки 290–297) всегда вызывает `terminate()` независимо от флага. После остановки `workerInstance = null`, следующий запуск создаст новый воркер.
 - **Подводный камень:** `terminate()` не дожидается завершения текущей итерации в воркере — данные могут быть потеряны. Лучшая практика: копировать лучшее состояние из последнего `STEP_UPDATE` в основном потоке до вызова `terminate()`.
 
 ---

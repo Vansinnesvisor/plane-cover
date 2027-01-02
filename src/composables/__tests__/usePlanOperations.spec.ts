@@ -2,7 +2,7 @@
  * Тесты операций симуляции (src/composables/usePlanOperations.ts).
  *
  * Покрытие:
- *   - запуск алгоритма без пикселей → alert, воркёр не запускается;
+ *   - запуск алгоритма без пикселей → alert, воркер не запускается;
  *   - запуск при пустой таблице радиусов → alert;
  *   - запуск при некорректных размерах области (width/height <= 0) → alert;
  *   - успешный запуск передаёт запрос в startSolver, а COMPLETE обновляет
@@ -109,11 +109,11 @@ afterEach(() => {
 });
 
 describe('usePlanOperations — валидация перед запуском', () => {
-  it('при старте с пустыми пикселями буфер автоинициализируется белым и воркёр запускается', () => {
+  it('при старте с пустыми пикселями буфер автоинициализируется белым и воркер запускается', () => {
     const state = makeState();
     state.pixels.value = null;
     const { result: ops, unmount: opsUnmount } = mountComposable(() => usePlanOperations(state));
-unmounts.push(opsUnmount);
+    unmounts.push(opsUnmount);
     const originalAlert = window.alert;
     const alertSpy = vi.fn();
     window.alert = alertSpy;
@@ -131,11 +131,11 @@ unmounts.push(opsUnmount);
     window.alert = originalAlert;
   });
 
-  it('запуск при пустой таблице радиусов показывает alert и не запускает воркёр', () => {
+  it('запуск при пустой таблице радиусов показывает alert и не запускает воркер', () => {
     const state = makeState({ settingsList: [] });
     state.pixels.value = validPixels();
     const { result: ops, unmount: opsUnmount } = mountComposable(() => usePlanOperations(state));
-unmounts.push(opsUnmount);
+    unmounts.push(opsUnmount);
     const originalAlert = window.alert;
     const alertSpy = vi.fn();
     window.alert = alertSpy;
@@ -158,7 +158,7 @@ unmounts.push(opsUnmount);
     const state = makeState({ [key]: value });
     state.pixels.value = validPixels();
     const { result: ops, unmount: opsUnmount } = mountComposable(() => usePlanOperations(state));
-unmounts.push(opsUnmount);
+    unmounts.push(opsUnmount);
     const originalAlert = window.alert;
     const alertSpy = vi.fn();
     window.alert = alertSpy;
@@ -172,11 +172,11 @@ unmounts.push(opsUnmount);
     window.alert = originalAlert;
   });
 
-  it('запуск при experimentsCount = 0 показывает alert и не запускает воркёр', () => {
+  it('запуск при experimentsCount = 0 показывает alert и не запускает воркер', () => {
     const state = makeState({ experimentsCount: 0 });
     state.pixels.value = validPixels();
     const { result: ops, unmount: opsUnmount } = mountComposable(() => usePlanOperations(state));
-unmounts.push(opsUnmount);
+    unmounts.push(opsUnmount);
     const originalAlert = window.alert;
     const alertSpy = vi.fn();
     window.alert = alertSpy;
@@ -190,11 +190,11 @@ unmounts.push(opsUnmount);
     window.alert = originalAlert;
   });
 
-  it('запуск при experimentsCount < 1 (отрицательное) показывает alert и не запускает воркёр', () => {
+  it('запуск при experimentsCount < 1 (отрицательное) показывает alert и не запускает воркер', () => {
     const state = makeState({ experimentsCount: -2 });
     state.pixels.value = validPixels();
     const { result: ops, unmount: opsUnmount } = mountComposable(() => usePlanOperations(state));
-unmounts.push(opsUnmount);
+    unmounts.push(opsUnmount);
     const originalAlert = window.alert;
     const alertSpy = vi.fn();
     window.alert = alertSpy;
@@ -212,7 +212,7 @@ unmounts.push(opsUnmount);
     const state = makeState({ settingsList: [] });
     state.pixels.value = validPixels();
     const { result: ops, unmount: opsUnmount } = mountComposable(() => usePlanOperations(state));
-unmounts.push(opsUnmount);
+    unmounts.push(opsUnmount);
     const originalAlert = window.alert;
     const alertSpy = vi.fn();
     window.alert = alertSpy;
@@ -234,7 +234,7 @@ describe('usePlanOperations — успешный запуск и обработ�
     });
     state.pixels.value = validPixels();
     const { result: ops, unmount: opsUnmount } = mountComposable(() => usePlanOperations(state));
-unmounts.push(opsUnmount);
+    unmounts.push(opsUnmount);
 
     ops.runStdAlgorithm();
 
@@ -251,7 +251,7 @@ unmounts.push(opsUnmount);
     const state = makeState();
     state.pixels.value = validPixels();
     const { result: ops, unmount: opsUnmount } = mountComposable(() => usePlanOperations(state));
-unmounts.push(opsUnmount);
+    unmounts.push(opsUnmount);
 
     ops.runStdAlgorithm();
 
@@ -272,7 +272,7 @@ unmounts.push(opsUnmount);
     const state = makeState();
     state.pixels.value = validPixels();
     const { result: ops, unmount: opsUnmount } = mountComposable(() => usePlanOperations(state));
-unmounts.push(opsUnmount);
+    unmounts.push(opsUnmount);
 
     ops.runStdAlgorithm();
     const onComplete = startSolver.mock.calls[0][2];
@@ -317,7 +317,7 @@ unmounts.push(opsUnmount);
     const state = makeState({ experimentsCount: 1 });
     state.pixels.value = validPixels();
     const { result: ops, unmount: opsUnmount } = mountComposable(() => usePlanOperations(state));
-unmounts.push(opsUnmount);
+    unmounts.push(opsUnmount);
 
     ops.runStdAlgorithm();
     const onComplete = startSolver.mock.calls[0][2];
@@ -356,7 +356,7 @@ unmounts.push(opsUnmount);
     const state = makeState({ experimentsCount: 3 });
     state.pixels.value = validPixels();
     const { result: ops, unmount: opsUnmount } = mountComposable(() => usePlanOperations(state));
-unmounts.push(opsUnmount);
+    unmounts.push(opsUnmount);
 
     ops.runStdAlgorithm();
     const onComplete = startSolver.mock.calls[0][2];
@@ -408,7 +408,7 @@ unmounts.push(opsUnmount);
     const state = makeState({ experimentsCount: 3 });
     state.pixels.value = validPixels();
     const { result: ops, unmount: opsUnmount } = mountComposable(() => usePlanOperations(state));
-unmounts.push(opsUnmount);
+    unmounts.push(opsUnmount);
 
     ops.runStdAlgorithm();
     const onComplete = startSolver.mock.calls[0][2];
@@ -448,7 +448,7 @@ unmounts.push(opsUnmount);
     const state = makeState();
     state.pixels.value = validPixels();
     const { result: ops, unmount: opsUnmount } = mountComposable(() => usePlanOperations(state));
-unmounts.push(opsUnmount);
+    unmounts.push(opsUnmount);
 
     ops.runPsoAlgorithm();
 
@@ -464,7 +464,7 @@ describe('usePlanOperations — генерация и сброс', () => {
   it('generateRandomPlan устанавливает пиксели, полигоны, очищает круги', () => {
     const state = makeState();
     const { result: ops, unmount: opsUnmount } = mountComposable(() => usePlanOperations(state));
-unmounts.push(opsUnmount);
+    unmounts.push(opsUnmount);
 
     ops.generateRandomPlan();
 
@@ -481,7 +481,7 @@ unmounts.push(opsUnmount);
   it('generateMartemianovo устанавливает фиксированный размер 409x603', () => {
     const state = makeState();
     const { result: ops, unmount: opsUnmount } = mountComposable(() => usePlanOperations(state));
-unmounts.push(opsUnmount);
+    unmounts.push(opsUnmount);
 
     ops.generateMartemianovo();
 
@@ -496,7 +496,7 @@ unmounts.push(opsUnmount);
     state.pixels.value = validPixels();
     state.resultsHistory.value = [new TableResults('СТД', 1, 1, 1, '00:00', 0, 0, 50)];
     const { result: ops, unmount: opsUnmount } = mountComposable(() => usePlanOperations(state));
-unmounts.push(opsUnmount);
+    unmounts.push(opsUnmount);
 
     ops.clearArea();
 
@@ -523,11 +523,11 @@ describe('usePlanOperations — регрессия: последовательн
     return validPixels(canvasWidth, canvasHeight);
   }
 
-  it('при повторном runStd на том же плане и после генерации нового плана в воркёр передаются непустые пиксели', () => {
+  it('при повторном runStd на том же плане и после генерации нового плана в воркер передаются непустые пиксели', () => {
     const state = makeState();
     state.pixels.value = pixelsForState(state);
     const { result: ops, unmount: opsUnmount } = mountComposable(() => usePlanOperations(state));
-unmounts.push(opsUnmount);
+    unmounts.push(opsUnmount);
 
     // Проверяем_helper: длина пикселей совпадает с площадью области.
     expect(state.pixels.value!.length).toBe(
@@ -574,7 +574,7 @@ describe('usePlanOperations — handleOpenFile (регрессия искаже�
   it('при загрузке изображения нестандартного размера обновляет config и pixels', async () => {
     const state = makeState();
     const { result: ops, unmount: opsUnmount } = mountComposable(() => usePlanOperations(state));
-unmounts.push(opsUnmount);
+    unmounts.push(opsUnmount);
 
     const width = 450;
     const height = 720;

@@ -2,12 +2,12 @@
  * Тесты композируемой функции useSolverWorker (взаимодействие с Web Worker).
  *
  * Покрытие:
- *   - запуск расчёта переводит isRunning в true и посылает запрос в воркёр;
+ *   - запуск расчёта переводит isRunning в true и посылает запрос в воркер;
  *   - STEP_UPDATE / COMPLETE доходят до колбэков, isRunning сбрасывается на COMPLETE;
- *   - ошибка в воркёре (onerror) сбрасывает isRunning и финализирует UI через onCompleteCallback
+ *   - ошибка в воркере (onerror) сбрасывает isRunning и финализирует UI через onCompleteCallback
  *     (интерфейс не зависает в isRunning = true навсегда);
  *   - повторный запуск во время ongoing-расчёта блокируется (защита от параллельных запусков);
- *   - stopSolver / terminateWorker корректно завершают воркёр.
+ *   - stopSolver / terminateWorker корректно завершают воркер.
  */
 
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
@@ -86,7 +86,7 @@ const workerFactory = () => createMockWorker() as unknown as Worker;
 
 // ---------------------------------------------------------------------------
 // Подмена глобального Web Worker. В happy-dom/Node нет Worker, поэтому
-// подменяем его моком, который эмулирует реальный воркёр: при تعيينе
+// подменяем его моком, который эмулирует реальный воркер: при تعيينе
 // onmessage отправляет READY ровно один раз (как при инициализации).
 // Это необходимо, т.к. useSolverWorker по дефолтной фабрике создаёт
 // `new SolverWorker()`, а SolverWorker — класс, расширяющий Worker.
@@ -104,7 +104,7 @@ class RealWorkerStub {
 
   set onmessage(cb: ((e: { data: unknown }) => void) | null) {
     this.onMsg = cb;
-    // READY отправляется ровно один раз (как у реального воркёра при инициализации).
+    // READY отправляется ровно один раз (как у реального воркера при инициализации).
     if (cb && !this.readySent) {
       this.readySent = true;
       queueMicrotask(() => cb({ data: { type: 'READY' } }));
@@ -123,7 +123,7 @@ class RealWorkerStub {
 const workerInstances: RealWorkerStub[] = [];
 
 // Подменяем глобальный Worker (в happy-dom/Node его нет). Реальный inline-
-// воркёр — класс `extends Worker`, поэтому подмена перехватывает
+// воркер — класс `extends Worker`, поэтому подмена перехватывает
 // `new SolverWorker()` в `getWorker()`.
 globalThis.Worker = RealWorkerStub as unknown as typeof Worker;
 
@@ -160,7 +160,7 @@ const completeMsg: CompleteMessage = {
 
 beforeEach(() => {
   vi.clearAllMocks();
-  // Сбрасываем singleton воркёра между тестами, чтобы каждый тест начинал с чистого экземпляра.
+  // Сбрасываем singleton воркера между тестами, чтобы каждый тест начинал с чистого экземпляра.
   terminateWorker();
 });
 
@@ -279,7 +279,7 @@ describe('useSolverWorker — обработка ошибок', () => {
     expect(isRunning.value).toBe(true);
   });
 
-  it('ошибка в воркёре не выбирает другой запуск — каждый вызов useSolverWorker изолирован', async () => {
+  it('ошибка в воркере не выбирает другой запуск — каждый вызов useSolverWorker изолирован', async () => {
     const onCompleteA = vi.fn();
     const { isRunning: isRunningA, startSolver: startSolverA } = useSolverWorker(workerFactory);
     await startSolverA(
@@ -289,14 +289,14 @@ describe('useSolverWorker — обработка ошибок', () => {
     );
     expect(isRunningA.value).toBe(true);
 
-    // Запоминаем обработчик ошибки первого воркёра до создания второго composable.
+    // Запоминаем обработчик ошибки первого воркера до создания второго composable.
     const errorHandlerA = lastOnError;
 
-    // Второй независимый экземпляр composable с другим воркёром (его eager-init
+    // Второй независимый экземпляр composable с другим воркером (его eager-init
     // перезаписывает общий lastOnError, но не должен влиять на первый запуск).
     useSolverWorker(workerFactory);
 
-    // Ошибка в первом воркёре не должна затрагивать второй composable — сбрасывает
+    // Ошибка в первом воркере не должна затрагивать второй composable — сбрасывает
     // только isRunning первого запуска.
     errorHandlerA!();
     expect(isRunningA.value).toBe(false);
@@ -305,8 +305,8 @@ describe('useSolverWorker — обработка ошибок', () => {
   });
 });
 
-describe('useSolverWorker — остановка и завершение воркёра', () => {
-  it('stopSolver сбрасывает isRunning, посылает STOP и завершает воркёр', async () => {
+describe('useSolverWorker — остановка и завершение воркера', () => {
+  it('stopSolver сбрасывает isRunning, посылает STOP и завершает воркер', async () => {
     const { isRunning, startSolver, stopSolver } = useSolverWorker(workerFactory);
 
     await startSolver(
@@ -321,7 +321,7 @@ describe('useSolverWorker — остановка и завершение вор�
     expect(mockTerminate).toHaveBeenCalled();
   });
 
-  it('terminateWorker завершает воркёр и обнуляет экземпляр', async () => {
+  it('terminateWorker завершает воркер и обнуляет экземпляр', async () => {
     const { startSolver, terminateWorker: releaseWorker } = useSolverWorker(workerFactory);
     await startSolver(
       { type: 'RUN_STD', params: emptyParams, experiments: 1 },
@@ -332,7 +332,7 @@ describe('useSolverWorker — остановка и завершение вор�
     releaseWorker();
 
     expect(mockTerminate).toHaveBeenCalled();
-    // Следующий запуск создаёт новый экземпляр воркёра через фабрику.
+    // Следующий запуск создаёт новый экземпляр воркера через фабрику.
     const { startSolver: startSolver2 } = useSolverWorker(workerFactory);
     await startSolver2(
       { type: 'RUN_STD', params: emptyParams, experiments: 1 },
@@ -369,7 +369,7 @@ describe('useSolverWorker — защита буфера пикселей и по
     expect(isRunning.value).toBe(true);
   });
 
-  it('после COMPLETE isRunning сбрасывается в false и повторный запуск уходит в воркёр с непустыми пикселями', async () => {
+  it('после COMPLETE isRunning сбрасывается в false и повторный запуск уходит в воркер с непустыми пикселями', async () => {
     // Локальный замыкающий мок postMessage: не переприсваивается между запусками,
     // в отличие от модульного mockPostMessage (каждый createMockWorker() его обновляет).
     const postMessage = vi.fn();
@@ -445,11 +445,11 @@ describe('useSolverWorker — повторная инициализация по
     releaseWorker1();
     expect(workerInstances[0]!.terminate).toHaveBeenCalled();
 
-    // --- Второй экземпляр composable (должен создать чистый воркёр) ---
+    // --- Второй экземпляр composable (должен создать чистый воркер) ---
     const { startSolver: startSolver2 } = useSolverWorker();
     expect(workerInstances.length).toBe(2);
 
-    // startSolver ждёт READY нового воркёра, посылает запрос и завершается по COMPLETE.
+    // startSolver ждёт READY нового воркера, посылает запрос и завершается по COMPLETE.
     await startSolver2(
       { type: 'RUN_STD', params: emptyParams, experiments: 1 },
       () => {},
@@ -463,4 +463,3 @@ describe('useSolverWorker — повторная инициализация по
     expect(onComplete).toHaveBeenCalledWith(completeMsg);
   });
 });
-
