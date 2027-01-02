@@ -18,7 +18,7 @@ import {
   type CompleteMessage,
   type BuildGridResult,
 } from '../useSolverWorker';
-import type { CoveringParams } from '../../types/grid-types';
+import type { CoveringParams, PsoParams } from '../../types/grid-types';
 
 const emptyParams: CoveringParams = {
   minRad: 0,
@@ -32,6 +32,16 @@ const emptyParams: CoveringParams = {
   intersectsCoef: 0,
   useHexagonGrid: false,
   uncoveredPixelsThreshold: 0,
+};
+
+const emptyPsoParams: PsoParams & CoveringParams = {
+  ...emptyParams,
+  w: 0,
+  c1: 0,
+  c2: 0,
+  numParticles: 0,
+  numIter: 0,
+  solveMethod: '',
 };
 
 // ---------------------------------------------------------------------------
@@ -263,13 +273,13 @@ describe('useSolverWorker — обработка ошибок', () => {
     const firstPostCalls = mockPostMessage.mock.calls.length;
 
     // Второй запуск должен быть проигнорирован, пока isRunning === true.
-    startSolver({ type: 'RUN_PSO', params: emptyParams, experiments: 1 }, () => {}, onComplete);
+    startSolver({ type: 'RUN_PSO', params: emptyPsoParams, experiments: 1 }, () => {}, onComplete);
 
     expect(mockPostMessage.mock.calls.length).toBe(firstPostCalls);
     expect(isRunning.value).toBe(true);
   });
 
-  it('ошибка в воркёре не 선택ует другой запуск — каждый вызов useSolverWorker изолирован', async () => {
+  it('ошибка в воркёре не выбирает другой запуск — каждый вызов useSolverWorker изолирован', async () => {
     const onCompleteA = vi.fn();
     const { isRunning: isRunningA, startSolver: startSolverA } = useSolverWorker(workerFactory);
     await startSolverA(
@@ -453,3 +463,4 @@ describe('useSolverWorker — повторная инициализация по
     expect(onComplete).toHaveBeenCalledWith(completeMsg);
   });
 });
+

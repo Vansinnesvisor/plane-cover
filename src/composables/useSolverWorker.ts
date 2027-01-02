@@ -158,23 +158,19 @@ export function useSolverWorker(workerFactory: () => Worker = () => getWorker())
       return readyPromise;
     }
 
-    console.log('[Solver] INIT');
-
     readyPromise = new Promise((resolve, reject) => {
       const worker = workerFactory();
       currentWorker = worker;
 
       const handleMessage = (e: MessageEvent) => {
-        if (e.data?.type === 'READY') {
-          workerReady.value = true;
-          console.log('[Solver] WORKER_READY');
-          resolve();
-        }
+          if (e.data?.type === 'READY') {
+            workerReady.value = true;
+            resolve();
+          }
       };
 
       const handleError = () => {
         if (!workerReady.value) {
-          console.log('[Solver] ошибка воркёра при инициализации');
         }
         workerReady.value = true;
         // Не отклоняем промис при ошибке воркёра на этапе инициализации —
@@ -198,10 +194,6 @@ export function useSolverWorker(workerFactory: () => Worker = () => getWorker())
       e: MessageEvent<StepUpdate | CompleteMessage | ExperimentCompleteMessage | BuildGridResult>,
     ) => {
       const msg = e.data;
-      console.log('[Solver] WORKER_RECEIVED', {
-        type: msg.type,
-        method: (msg as CompleteMessage | ExperimentCompleteMessage).method,
-      });
       if (msg.type === 'STEP_UPDATE' && onStepCallback && runId === currentRunId) {
         onStepCallback(msg);
       } else if (
@@ -219,10 +211,6 @@ export function useSolverWorker(workerFactory: () => Worker = () => getWorker())
         // Завершающее сообщение считаем только для актуального запуска.
         isRunning.value = false;
         workerReady.value = true;
-        console.log('[Solver] COMPLETE', {
-          type: msg.type,
-          method: (msg as CompleteMessage).method,
-        });
         if (msg.type === 'COMPLETE' && onCompleteCallback) {
           onCompleteCallback(msg);
         } else if (msg.type === 'BUILD_GRID_RESULT' && onBuildGridCallback) {
@@ -234,7 +222,6 @@ export function useSolverWorker(workerFactory: () => Worker = () => getWorker())
       if (runId !== currentRunId) return;
       isRunning.value = false;
       workerReady.value = true;
-      console.log('[Solver] WORKER_ERROR');
       // Финализируем состояние UI даже при необработанной ошибке воркёра,
       // чтобы интерфейс не завис в состоянии isRunning = true навсегда.
       if (onCompleteCallback) {
@@ -274,7 +261,6 @@ export function useSolverWorker(workerFactory: () => Worker = () => getWorker())
   ): Promise<void> => {
     // Запуск блокируется, если уже идёт расчёт.
     if (isRunning.value) {
-      console.log('[Solver] запуск заблокирован: уже идёт расчёт', { type: request.type });
       return;
     }
     onStepCallback = onStep;
@@ -317,7 +303,6 @@ export function useSolverWorker(workerFactory: () => Worker = () => getWorker())
       // остаточное отображение кругов предыдущего эксперимента при смене алгоритма.
       onStart?.();
 
-      console.log('[Solver] SEND_REQUEST', { type: request.type });
       worker.postMessage(request);
     } catch (err) {
       isRunning.value = false;
@@ -332,11 +317,9 @@ export function useSolverWorker(workerFactory: () => Worker = () => getWorker())
     // Терминируем воркёр только если реально идёт расчёт.
     // Если isRunning === false — не трогаем воркёр, пусть остаётся живым для повторного использования.
     if (!isRunning.value) {
-      console.log('[Solver] stopSolver проигнорирован: расчёт не запущен');
       return;
     }
     isRunning.value = false;
-    console.log('[Solver] остановка воркера (stopSolver)');
     if (currentWorker) {
       try {
         currentWorker.postMessage({ type: 'STOP' } as SolverRequest);

@@ -193,11 +193,6 @@ export function usePlanOperations(
       (!state.pixels.value || state.pixels.value.length !== expectedLength)
     ) {
       state.pixels.value = new Uint8Array(expectedLength).fill(1);
-      console.log('[Solver] пересоздан буфер пикселей', {
-        width: config.canvasWidth,
-        height: config.canvasHeight,
-        length: expectedLength,
-      });
     }
 
     if (!state.pixels.value) {
@@ -406,12 +401,6 @@ export function usePlanOperations(
         state.pixels.value = parsed.pixels;
         state.statusText.value = `Изображение загружено: ${parsed.width}x${parsed.height}`;
         state.progress.value = 0;
-        console.log('[OpenFile]', {
-          width: parsed.width,
-          height: parsed.height,
-          total: parsed.pixels.length,
-          whiteCount: parsed.pixels.filter((v) => v === 1).length,
-        });
       })
       .catch((err) => {
         alert(`Ошибка загрузки изображения: ${err instanceof Error ? err.message : err}`);

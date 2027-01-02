@@ -125,8 +125,6 @@ function extractCircles(grid: Grid): { x: number; y: number; rad: number; cost: 
 self.onmessage = (e: MessageEvent<SolverRequest>) => {
   const request = e.data;
 
-  console.log('[Solver] WORKER_RECEIVED', { type: request.type });
-
   if (request.type === 'STOP') {
     self.close();
     return;
@@ -518,18 +516,7 @@ self.onmessage = (e: MessageEvent<SolverRequest>) => {
       timeString,
       resultRow,
     } as CompleteMessage);
-    console.log('[Solver] RUN_STD finished', {
-      method: solveMethod,
-      timeMs: elapsedMs,
-      circles: resultGrid.N,
-    });
-    console.log('[Solver] COMPLETE', {
-      method: solveMethod,
-      timeMs: elapsedMs,
-      circles: resultGrid.N,
-    });
   } catch {
-    console.log('[Solver] ERROR', { method: solveMethod });
     self.postMessage({
       type: 'COMPLETE',
       method: 'ОШИБКА',
@@ -549,5 +536,4 @@ self.onmessage = (e: MessageEvent<SolverRequest>) => {
 };
 
 // Сигнал о готовности воркера — основной поток может безопасно слать первые задачи.
-console.log('[Solver] INIT');
 self.postMessage({ type: 'READY' });
